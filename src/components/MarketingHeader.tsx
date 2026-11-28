@@ -17,10 +17,10 @@ export default function MarketingHeader() {
             Entrar
           </Link>
           <Link
-            href="/planos"
+            href="/entrar?signup=1"
             className="rounded-full bg-foreground px-4 py-1.5 font-semibold text-white transition hover:opacity-90"
           >
-            Assinar
+            Começar grátis
           </Link>
         </div>
       </div>
