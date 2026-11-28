@@ -9,6 +9,9 @@ import SocialProof from "@/components/landing/SocialProof";
 import MockProfiles from "@/components/landing/MockProfiles";
 import MockReviewAI from "@/components/landing/MockReviewAI";
 import MockPerformance from "@/components/landing/MockPerformance";
+import Highlights from "@/components/landing/Highlights";
+import Faq from "@/components/landing/Faq";
+import ClosingCta from "@/components/landing/ClosingCta";
 
 function Feature({
   eyebrow,
@@ -69,20 +72,20 @@ export default function Home() {
         <div className="mx-auto max-w-4xl text-center">
           <TrustBadges className="mb-7" />
           <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-7xl">
-            Seu Google Meu Negócio
+            Tudo do seu Google
             <br />
-            no automático.
+            Meu Negócio num só lugar.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl">
-            Agende posts, otimize fotos com IA, responda avaliações e acompanhe o desempenho do seu
-            perfil — tudo num só lugar.
+            Prospecte clientes, analise o ranking no mapa, responda avaliações com IA e acompanhe o
+            desempenho — para agências, consultores e donos de empresa.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/entrar?signup=1"
               className="rounded-full bg-foreground px-7 py-3.5 text-sm font-semibold text-white transition hover:opacity-90"
             >
-              Começar teste grátis
+              Começar grátis
             </Link>
             <Link
               href="/recursos"
@@ -91,12 +94,17 @@ export default function Home() {
               Ver o que faz <span>→</span>
             </Link>
           </div>
+          <p className="mt-5 text-sm text-muted">
+            Grátis para começar · Sem cartão de crédito · Cancele quando quiser
+          </p>
         </div>
         <div className="mx-auto mt-12 max-w-5xl">
           <HeroCommand />
           <SocialProof />
         </div>
       </section>
+
+      <Highlights />
 
       <Feature
         eyebrow="Clientes"
@@ -137,6 +145,10 @@ export default function Home() {
         <BenefitsGrid />
         <CtaSection />
       </section>
+
+      <Faq />
+
+      <ClosingCta />
 
       <SiteFooter />
     </div>
