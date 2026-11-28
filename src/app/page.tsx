@@ -70,7 +70,9 @@ export default function Home() {
       {/* Hero */}
       <section className="px-4 pb-8 pt-16 sm:pt-24">
         <div className="mx-auto max-w-4xl text-center">
-          <TrustBadges className="mb-7" />
+          <span className="mb-6 inline-flex items-center rounded-full border border-brand/30 bg-brand/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-brand-2">
+            Central de controle para o Google Meu Negócio
+          </span>
           <h1 className="font-display text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-7xl">
             Tudo do seu Google
             <br />
@@ -80,6 +82,25 @@ export default function Home() {
             Prospecte clientes, analise o ranking no mapa, responda avaliações com IA e acompanhe o
             desempenho — para agências, consultores e donos de empresa.
           </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            {[
+              "Prospecção de clientes",
+              "Ranking no mapa",
+              "Avaliações com IA",
+              "Agendamento de posts",
+              "Relatórios com sua marca",
+            ].map((c) => (
+              <span
+                key={c}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-1.5 text-sm font-medium text-foreground"
+              >
+                <svg className="h-3.5 w-3.5 text-brand-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                {c}
+              </span>
+            ))}
+          </div>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/entrar?signup=1"
@@ -97,6 +118,7 @@ export default function Home() {
           <p className="mt-5 text-sm text-muted">
             Grátis para começar · Sem cartão de crédito · Cancele quando quiser
           </p>
+          <TrustBadges className="mt-8" />
         </div>
         <div className="mx-auto mt-12 max-w-5xl">
           <HeroCommand />
