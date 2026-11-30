@@ -3,7 +3,7 @@ import MarketingHeader from "@/components/MarketingHeader";
 import SiteFooter from "@/components/SiteFooter";
 import CtaSection from "@/components/CtaSection";
 import { BenefitsGrid } from "@/components/Showcase";
-import HeroShowcase from "@/components/landing/HeroShowcase";
+import GoogleProfileCard from "@/components/landing/GoogleProfileCard";
 import MockProfiles from "@/components/landing/MockProfiles";
 import MockReviewAI from "@/components/landing/MockReviewAI";
 import MockPerformance from "@/components/landing/MockPerformance";
@@ -103,13 +103,13 @@ export default function Home() {
 
       {/* Hero */}
       <section className="px-4 pb-10 pt-12 sm:pt-16">
-        <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1.2fr_1.05fr_0.6fr]">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1fr_0.9fr_0.6fr]">
           {/* Esquerda */}
           <div>
             <span className="mb-5 inline-flex items-center rounded-full border border-brand/30 bg-brand/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-brand-2">
               Central de controle para o Google Meu Negócio
             </span>
-            <h1 className="font-display text-[42px] font-extrabold leading-[1.02] tracking-tight sm:text-[52px]">
+            <h1 className="font-display text-[34px] font-extrabold leading-[1.05] tracking-tight sm:text-[40px]">
               A plataforma completa{" "}
               <span className="text-[#9aa3b2]">para gerenciar o perfil do Google Meu Negócio</span>
             </h1>
@@ -119,7 +119,7 @@ export default function Home() {
             <div className="mt-7 flex flex-wrap items-center gap-5">
               <Link
                 href="/entrar?signup=1"
-                className="inline-flex items-center gap-2 rounded-full bg-lime px-6 py-3 text-sm font-bold text-navy transition hover:brightness-95"
+                className="inline-flex items-center gap-2 rounded-full bg-lime px-6 py-3 text-sm font-bold text-white transition hover:brightness-95"
               >
                 Começar grátis <span aria-hidden>→</span>
               </Link>
@@ -129,8 +129,8 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Centro: painel do app */}
-          <HeroShowcase />
+          {/* Centro: perfil do Google */}
+          <GoogleProfileCard />
 
           {/* Direita: dados (entram em 3D) */}
           <div className="flex flex-col">
