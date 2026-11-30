@@ -1,6 +1,6 @@
 // Destaques HONESTOS e verificáveis — não são métricas de uso inventadas.
 const ITEMS: { big: string; label: string }[] = [
-  { big: "10+", label: "ferramentas num só lugar" },
+  { big: "10+", label: "ferramentas em um só lugar" },
   { big: "4 em 1", label: "prospectar, analisar, gerenciar e relatar" },
   { big: "Vários", label: "perfis do Google numa conta só" },
   { big: "IA", label: "responde avaliações no seu tom" },

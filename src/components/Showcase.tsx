@@ -189,7 +189,7 @@ const BENEFITS = [
   { icon: "⏱️", title: "Economia de tempo", desc: "Agende uma vez e deixe o sistema publicar sozinho, no horário certo." },
   { icon: "📈", title: "Decisões com dados", desc: "Veja o que cresce e o que cai, e aja sobre as oportunidades." },
   { icon: "⭐", title: "Mais avaliações", desc: "Link e QR code prontos para transformar clientes em avaliações." },
-  { icon: "🏢", title: "Vários clientes", desc: "Gerencie todos os perfis que você administra num só lugar." },
+  { icon: "🏢", title: "Vários clientes", desc: "Gerencie todos os perfis que você administra em um só lugar." },
   { icon: "🔒", title: "Seguro e oficial", desc: "Conexão oficial com o Google, por conta e com sua permissão." },
 ];
 

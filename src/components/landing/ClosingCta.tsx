@@ -8,7 +8,7 @@ export default function ClosingCta() {
           Comece hoje, de graça.
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-white/90">
-          Prospecte, analise o ranking, responda avaliações com IA e acompanhe o desempenho — tudo num só lugar.
+          Prospecte, analise o ranking, responda avaliações com IA e acompanhe o desempenho — tudo em um só lugar.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
           <Link

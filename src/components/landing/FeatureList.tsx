@@ -41,7 +41,7 @@ export default function FeatureList() {
           +15 recursos para prospectar, vender e gerenciar
         </h2>
         <p className="mx-auto mb-10 mt-3 max-w-2xl text-center text-muted">
-          Uma plataforma completa: da prospecção ao relatório, tudo num só lugar.
+          Uma plataforma completa: da prospecção ao relatório, tudo em um só lugar.
         </p>
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {GROUPS.map((g) => (

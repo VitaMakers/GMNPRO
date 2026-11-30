@@ -1,7 +1,7 @@
 const FAQS: { q: string; a: string }[] = [
   {
     q: "O que é o GMN Profile?",
-    a: "É uma plataforma para gerenciar e crescer perfis do Google Meu Negócio num só lugar: agendamento de posts, respostas de avaliações com IA, análise de ranking no mapa, prospecção de clientes, relatórios e mais.",
+    a: "É uma plataforma para gerenciar e crescer perfis do Google Meu Negócio em um só lugar: agendamento de posts, respostas de avaliações com IA, análise de ranking no mapa, prospecção de clientes, relatórios e mais.",
   },
   {
     q: "O GMN Profile substitui o Google Meu Negócio?",
