@@ -9,18 +9,20 @@ export default function MarketingHeader() {
           <BrandLogo href="/" markClassName="h-6 w-auto" textClassName="text-base" />
         </div>
         <nav className="hidden items-center gap-6 text-sm font-medium text-muted md:flex">
-          <Link href="/recursos" className="transition hover:text-foreground">Recursos</Link>
+          <Link href="/recursos" className="transition hover:text-foreground">Produto</Link>
           <Link href="/planos" className="transition hover:text-foreground">Planos</Link>
+          <Link href="/blog" className="transition hover:text-foreground">Blog</Link>
+          <Link href="/suporte" className="transition hover:text-foreground">Suporte</Link>
         </nav>
         <div className="flex items-center justify-self-end gap-2.5 text-sm">
           <Link href="/entrar" className="hidden font-medium text-muted transition hover:text-foreground sm:inline">
-            Entrar
+            Ir para o app
           </Link>
           <Link
             href="/entrar?signup=1"
             className="rounded-full bg-foreground px-4 py-1.5 font-semibold text-white transition hover:opacity-90"
           >
-            Começar grátis
+            Teste grátis
           </Link>
         </div>
       </div>

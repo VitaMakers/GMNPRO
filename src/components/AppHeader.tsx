@@ -18,6 +18,7 @@ const links = [
   { href: "/avaliacoes", label: "Avaliações" },
   { href: "/checklist", label: "Análise Completa" },
   { href: "/auditoria", label: "Pré-análise" },
+  { href: "/protecao", label: "Proteção" },
   { href: "/suporte", label: "Suporte" },
 ];
 
