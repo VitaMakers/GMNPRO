@@ -3,7 +3,6 @@ import MarketingHeader from "@/components/MarketingHeader";
 import SiteFooter from "@/components/SiteFooter";
 import CtaSection from "@/components/CtaSection";
 import { BenefitsGrid } from "@/components/Showcase";
-import GoogleProfileCard from "@/components/landing/GoogleProfileCard";
 import MockProfiles from "@/components/landing/MockProfiles";
 import MockReviewAI from "@/components/landing/MockReviewAI";
 import MockPerformance from "@/components/landing/MockPerformance";
@@ -103,7 +102,7 @@ export default function Home() {
 
       {/* Hero */}
       <section className="px-4 pb-10 pt-12 sm:pt-16">
-        <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1fr_0.9fr_0.6fr]">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[0.9fr_1.2fr_0.55fr]">
           {/* Esquerda */}
           <div>
             <span className="mb-5 inline-flex items-center rounded-full border border-brand/30 bg-brand/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-brand-2">
@@ -129,31 +128,40 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Centro: perfil do Google */}
-          <GoogleProfileCard />
+          {/* Centro: perfil do Google (imagem) */}
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/hero-perfil.webp"
+              alt="Exemplo de perfil da empresa no Google gerenciado pelo GMN Profile"
+              width={1536}
+              height={1024}
+              className="w-full rounded-2xl shadow-[0_40px_70px_-26px_rgba(10,33,73,0.35)]"
+            />
+          </div>
 
           {/* Direita: dados (entram em 3D) */}
           <div className="flex flex-col">
             {STATS.map((st, i) => (
               <div
                 key={st.label}
-                className="stat-3d border-b border-border py-4 first:pt-0 last:border-b-0"
+                className="stat-3d border-b border-border py-3 first:pt-0 last:border-b-0"
                 style={{ "--i": i } as React.CSSProperties}
               >
                 {st.avatars ? (
                   <div className="flex items-center">
                     {CLIENT_AVATARS.map((a, j) => (
-                      <span key={a.src} className={`grid h-8 w-8 place-items-center overflow-hidden rounded-full ring-2 ring-white ${a.bg} ${j ? "-ml-2" : ""}`}>
+                      <span key={a.src} className={`grid h-7 w-7 place-items-center overflow-hidden rounded-full ring-2 ring-white ${a.bg} ${j ? "-ml-2" : ""}`}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={a.src} alt={a.alt} className="h-full w-full object-contain p-0.5" />
                       </span>
                     ))}
-                    <span className="-ml-2 grid h-8 w-8 place-items-center rounded-full bg-brand text-[11px] font-bold text-white ring-2 ring-white">+50</span>
+                    <span className="-ml-2 grid h-7 w-7 place-items-center rounded-full bg-brand text-[11px] font-bold text-white ring-2 ring-white">+50</span>
                   </div>
                 ) : (
-                  <p className="font-display text-3xl font-extrabold tracking-tight">{st.big}</p>
+                  <p className="font-display text-2xl font-extrabold tracking-tight">{st.big}</p>
                 )}
-                <p className="mt-1 text-[13px] text-muted">{st.label}</p>
+                <p className="mt-0.5 text-[13px] text-muted">{st.label}</p>
               </div>
             ))}
           </div>
