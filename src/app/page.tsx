@@ -9,6 +9,7 @@ import SocialProof from "@/components/landing/SocialProof";
 import MockProfiles from "@/components/landing/MockProfiles";
 import MockReviewAI from "@/components/landing/MockReviewAI";
 import MockPerformance from "@/components/landing/MockPerformance";
+import MockProtection from "@/components/landing/MockProtection";
 import Highlights from "@/components/landing/Highlights";
 import Faq from "@/components/landing/Faq";
 import ClosingCta from "@/components/landing/ClosingCta";
@@ -175,6 +176,16 @@ export default function Home() {
         reverse
       >
         <MockPerformance />
+      </Feature>
+
+      <Feature
+        eyebrow="Proteção"
+        title="Proteja seu perfil contra alterações indesejadas."
+        desc="Qualquer pessoa pode sugerir mudanças no seu perfil do Google — e muitas entram sozinhas. A gente guarda o estado correto, verifica todo dia e reverte o que não foi você."
+        chips={["Monitoramento diário", "Reversão automática", "Alerta por e-mail"]}
+        highlight="Proteção contra sugestões de terceiros e edições de outros administradores."
+      >
+        <MockProtection />
       </Feature>
 
       <FeatureList />

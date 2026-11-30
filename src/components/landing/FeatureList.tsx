@@ -18,6 +18,7 @@ const GROUPS: { title: string; items: string[] }[] = [
       "Análise de avaliações",
       "Palavras-chave nas avaliações",
       "Checklist de otimização do perfil",
+      "Proteção do perfil (reverte alterações)",
     ],
   },
   {
