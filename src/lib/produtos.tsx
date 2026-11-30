@@ -4,6 +4,10 @@ import {
   RankMapMock, CompetitorsMock, ReviewReplyMock, PerfChartMock,
   LeadsMock, ReportMock, PostMock, AuditMock, ProtectionMock2,
 } from "@/components/produto/mocks";
+import {
+  CategoriesMock, SentimentMock, EvolutionMock, KeywordsMock, LocaisMock,
+  GeotagMock, ExtensionMock, ReviewCardMock, ProposalMock, CategorySearchMock, PortfolioMock,
+} from "@/components/produto/mocks2";
 
 const fi = (icon: string, title: string, desc: string) => ({ icon: <Icon name={icon} className="h-5 w-5" />, title, desc });
 
@@ -270,6 +274,259 @@ export const PRODUTOS: Record<string, ProductV2> = {
     ],
     endTitle: "Transforme diagnóstico em contrato.",
     endLead: "Faça a primeira análise agora, de graça.",
+  },
+  explorar: {
+    slug: "explorar",
+    metaTitle: "Explorar Negócios — GMN Profile",
+    metaDesc: "Liste e filtre negócios do Google Maps por segmento e região, com filtros avançados, e exporte para prospectar.",
+    blocks: [
+      { eyebrow: "Explorar Negócios", title: (<>O Maps já tem os leads.<br />Você só precisa filtrar.</>), lead: "Transforme qualquer categoria do Google Maps numa lista organizada, com filtros avançados por nota, avaliações e presença online — e exporte tudo em um clique.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <LeadsMock /> },
+      { eyebrow: "Filtros avançados", title: (<>Refine até sobrar<br />só quem interessa.</>), lead: "Combine filtros de nota, quantidade de avaliações, categoria e verificação para chegar nos negócios certos — os que mais precisam de ajuda e têm dinheiro para pagar.", ghost: "Ver prospecção", reverse: true, mock: <LeadsMock /> },
+    ],
+    features: [
+      fi("search", "Por categoria", "Qualquer segmento do Google Maps, na região que você escolher."),
+      fi("star", "Filtros de nota", "Separe os perfis por avaliações e reputação."),
+      fi("phone", "Contatos", "Telefone e site de cada negócio, prontos para abordar."),
+      fi("doc", "Exportar CSV", "Leve a lista para a sua planilha ou CRM."),
+      fi("map", "Direto do Maps", "Resultados reais do Google Maps, não uma base velha."),
+    ],
+    endTitle: "O Maps é a sua lista de prospecção.",
+    endLead: "Explore o primeiro segmento agora.",
+  },
+
+  concorrentes: {
+    slug: "concorrentes",
+    metaTitle: "Análise de Concorrentes — GMN Profile",
+    metaDesc: "Compare qualquer perfil do Google com a concorrência local: categorias, avaliações, presença e posição no mapa.",
+    blocks: [
+      { eyebrow: "Análise de Concorrentes", title: (<>Nada convence mais<br />do que mostrar a realidade.</>), lead: "Coloque o perfil do cliente lado a lado com os concorrentes: categorias, avaliações, presença online e posição no mapa. Vira um argumento de venda imbatível.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <CompetitorsMock /> },
+      { eyebrow: "No mapa", title: (<>Veja quem domina<br />cada ponto da região.</>), lead: "Compare a cobertura no Google Maps ponto a ponto. Fica claro onde o concorrente aparece e o seu cliente some — e onde dá para virar o jogo.", ghost: "Ver ranking", reverse: true, mock: <RankMapMock /> },
+    ],
+    features: [
+      fi("users", "Lado a lado", "Seu perfil contra os concorrentes, nos pontos que importam."),
+      fi("star", "Avaliações", "Nota e volume de cada concorrente, lado a lado."),
+      fi("grid", "Categorias", "Compare a categoria principal e as secundárias."),
+      fi("map", "Mapa de concorrência", "Quem aparece mais em cada região."),
+      fi("doc", "Relatório", "Exporte a comparação com a sua marca."),
+    ],
+    endTitle: "Mostre ao cliente quem o ultrapassa.",
+    endLead: "Compare com a concorrência agora.",
+  },
+
+  categorias: {
+    slug: "categorias",
+    metaTitle: "Análise de Categorias — GMN Profile",
+    metaDesc: "Descubra se a classificação do perfil no Google está certa — a categoria é um dos fatores de maior peso no ranking local.",
+    blocks: [
+      { eyebrow: "Análise de Categorias", title: (<>A categoria certa<br />muda o seu ranking.</>), lead: "A categoria é um dos fatores de maior peso no ranqueamento local. A gente compara a sua com a dos concorrentes melhor posicionados e aponta o que ajustar.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <CategoriesMock /> },
+    ],
+    features: [
+      fi("grid", "Categoria principal", "Veja se a sua bate com a dos líderes da busca."),
+      fi("search", "Categorias secundárias", "Oportunidades que o cliente ainda não usa."),
+      fi("chart", "Peso no ranking", "Entenda o impacto da categoria na posição."),
+      fi("users", "Comparação", "Sua classificação lado a lado com a concorrência."),
+      fi("bolt", "Direto na extensão", "Analise categorias de qualquer perfil, sem acesso."),
+    ],
+    endTitle: "Acerte a categoria, suba no ranking.",
+    endLead: "Analise as categorias do seu perfil agora.",
+  },
+
+  "analise-manual": {
+    slug: "analise-manual",
+    metaTitle: "Análise Manual — GMN Profile",
+    metaDesc: "Checklist guiado para o que a análise automática não cobre: tour virtual, fotos 360, atributos e posição do alfinete.",
+    blocks: [
+      { eyebrow: "Análise Manual", title: (<>O que o automático<br />não enxerga, você confere.</>), lead: "Alguns itens só o olho humano confirma: tour virtual, fotos 360, posição do alfinete no mapa, atributos. A gente te guia por um checklist para não deixar nada passar.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <AuditMock /> },
+    ],
+    features: [
+      fi("eye", "Checklist guiado", "Passo a passo do que precisa de verificação visual."),
+      fi("map", "Posição do alfinete", "Confirme se o pin está no lugar certo no mapa."),
+      fi("star", "Tour e fotos 360", "Itens que pesam na confiança e o Google valoriza."),
+      fi("doc", "Complemento", "Soma à Análise Completa para 100% de cobertura."),
+      fi("chart", "Score visual", "Acompanhe quanto do perfil já foi verificado."),
+    ],
+    endTitle: "Cobertura de 100% do perfil.",
+    endLead: "Faça a análise manual agora.",
+  },
+
+  "analise-avaliacoes": {
+    slug: "analise-avaliacoes",
+    metaTitle: "Análise de Avaliações — GMN Profile",
+    metaDesc: "Descubra o que as avaliações do Google revelam sobre o negócio: temas, sentimento, pontos fortes e fracos.",
+    blocks: [
+      { eyebrow: "Análise de Avaliações", title: (<>Suas avaliações contam<br />uma história.</>), lead: "A gente lê o conteúdo das avaliações e organiza por tema: atendimento, qualidade, tempo, preço. Você vê o que elogiam e o que reclamam — e age sobre dados, não achismo.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <SentimentMock /> },
+    ],
+    features: [
+      fi("chat", "Temas citados", "Do atendimento ao preço, o que os clientes falam."),
+      fi("star", "Pontos fortes", "O que mais elogiam, para reforçar na comunicação."),
+      fi("eye", "Pontos fracos", "Reclamações recorrentes que custam reputação."),
+      fi("search", "Palavras-chave", "Termos que aparecem nas avaliações do negócio."),
+      fi("doc", "Diagnóstico", "Transforma avaliações em um plano de ação."),
+    ],
+    endTitle: "Avaliação é diagnóstico, não só nota.",
+    endLead: "Veja o que as suas avaliações revelam.",
+  },
+
+  evolucao: {
+    slug: "evolucao",
+    metaTitle: "Evolução da Análise — GMN Profile",
+    metaDesc: "Histórico visual do score de saúde do perfil no Google: mostre o progresso e prove o resultado ao cliente.",
+    blocks: [
+      { eyebrow: "Evolução da Análise", title: (<>Prove o progresso<br />com uma linha que sobe.</>), lead: "A cada análise, guardamos a nota de saúde do perfil. Com o tempo, vira um gráfico que mostra a evolução — o jeito mais simples de provar o seu trabalho ao cliente.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <EvolutionMock /> },
+    ],
+    features: [
+      fi("chart", "Linha do tempo", "A nota do perfil a cada análise executada."),
+      fi("bolt", "Acompanhe o progresso", "Mostre o antes e depois do trabalho."),
+      fi("star", "Prove resultado", "Argumento visual para manter o contrato."),
+      fi("eye", "Identifique quedas", "Veja na hora quando algo piora no perfil."),
+      fi("doc", "Exportar em PDF", "Leve o histórico para o relatório do cliente."),
+    ],
+    endTitle: "Uma linha que sobe fecha contrato.",
+    endLead: "Comece a registrar a evolução agora.",
+  },
+
+  "palavras-chave": {
+    slug: "palavras-chave",
+    metaTitle: "Palavras-chave — GMN Profile",
+    metaDesc: "Veja os termos reais que as pessoas digitaram no Google antes de chegar ao perfil — e onde ganhar mais visibilidade.",
+    blocks: [
+      { eyebrow: "Palavras-chave", title: (<>Saiba exatamente<br />como te encontram.</>), lead: "Puxamos do Google os termos reais que levaram clientes ao seu perfil. Nada de achismo: você vê o que já funciona e descobre onde reforçar para aparecer mais.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <KeywordsMock /> },
+    ],
+    features: [
+      fi("search", "Termos reais", "As palavras que as pessoas digitaram no Google."),
+      fi("chart", "Volume e tendência", "Quais termos crescem e quais caem."),
+      fi("star", "Oportunidades", "Buscas onde você pode ganhar posição."),
+      fi("grid", "Por perfil", "Palavras-chave de cada cliente que você gerencia."),
+      fi("doc", "No relatório", "Leve os termos para o documento do cliente."),
+    ],
+    endTitle: "Apareça para quem já te procura.",
+    endLead: "Veja as suas palavras-chave agora.",
+  },
+
+  locais: {
+    slug: "locais",
+    metaTitle: "Gestão de Locais — GMN Profile",
+    metaDesc: "Gerencie todos os perfis do Google numa conta só, com visão central da saúde, avaliações e pendências de cada local.",
+    blocks: [
+      { eyebrow: "Gestão de Locais", title: (<>Todos os clientes,<br />num painel só.</>), lead: "Conecte quantos perfis quiser e gerencie todos na mesma conta. Uma visão central mostra a saúde, as avaliações e as pendências de cada local — sem planilha e sem bagunça.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <LocaisMock /> },
+    ],
+    features: [
+      fi("grid", "Vários perfis", "Conecte e gerencie todos os clientes numa conta."),
+      fi("chart", "Visão central", "Saúde, avaliações e pendências de cada local."),
+      fi("bolt", "Prioridade", "Veja onde agir primeiro, sem abrir perfil por perfil."),
+      fi("users", "Equipe", "Convide pessoas para cuidar dos locais com você."),
+      fi("shield", "Proteção", "Proteja todos os perfis contra alterações."),
+    ],
+    endTitle: "Muitos perfis, uma operação organizada.",
+    endLead: "Conecte os seus perfis agora.",
+  },
+
+  geotag: {
+    slug: "geotag",
+    metaTitle: "Geotag de fotos — GMN Profile",
+    metaDesc: "Adicione a localização real nas fotos do perfil antes de publicar — um reforço de relevância local para o Google.",
+    blocks: [
+      { eyebrow: "Geotag de fotos", title: (<>Cada foto aponta<br />para o seu endereço.</>), lead: "Antes de publicar, a gente insere a coordenada real do negócio nos metadados da foto. É um reforço de relevância local — o Google entende que aquela imagem é daquele lugar.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <GeotagMock /> },
+    ],
+    features: [
+      fi("map", "Coordenada real", "A localização exata do negócio em cada foto."),
+      fi("eye", "Antes de publicar", "Prepare as imagens no padrão certo."),
+      fi("bolt", "Reforço local", "Sinal extra de relevância para a região."),
+      fi("grid", "Em lote", "Prepare várias fotos de uma vez."),
+      fi("doc", "Pronto para o perfil", "Baixe e publique no Google na hora."),
+    ],
+    endTitle: "Fotos que falam o seu endereço.",
+    endLead: "Prepare a sua primeira foto agora.",
+  },
+
+  extensao: {
+    slug: "extensao",
+    metaTitle: "Extensão Chrome — GMN Profile",
+    metaDesc: "Analise qualquer empresa direto na Pesquisa Google e no Maps, sem precisar de acesso ao perfil.",
+    blocks: [
+      { eyebrow: "Extensão Chrome", title: (<>Analise qualquer perfil<br />sem sair do Google.</>), lead: "Com a extensão instalada, você faz a pré-análise de qualquer empresa direto na Pesquisa Google ou no Maps — em segundos, sem ser administrador. Prospecção vira um clique.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <ExtensionMock /> },
+    ],
+    features: [
+      fi("search", "Na Pesquisa e no Maps", "Analise onde você já está navegando."),
+      fi("bolt", "Sem acesso", "Qualquer empresa, sem ser administrador."),
+      fi("chart", "Nota na hora", "O diagnóstico do perfil em segundos."),
+      fi("users", "Concorrentes", "Compare perfis enquanto pesquisa."),
+      fi("doc", "Vira contrato", "Transforme cada análise em oportunidade."),
+    ],
+    endTitle: "Prospecte sem sair do Google.",
+    endLead: "Peça a extensão e comece agora.",
+  },
+
+  "cards-avaliacao": {
+    slug: "cards-avaliacao",
+    metaTitle: "Cards de Avaliação — GMN Profile",
+    metaDesc: "Cartão de avaliação pronto com QR Code e envio no WhatsApp para transformar clientes em avaliações no Google.",
+    blocks: [
+      { eyebrow: "Cards de Avaliação", title: (<>Transforme cliente<br />em avaliação.</>), lead: "Um cartão pronto, com QR Code e link direto para avaliar o seu perfil. Imprima no balcão ou envie no WhatsApp no pós-venda — o cliente avalia em segundos.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <ReviewCardMock /> },
+    ],
+    features: [
+      fi("star", "QR e link direto", "Leva o cliente direto para a tela de avaliar."),
+      fi("chat", "Envio no WhatsApp", "Mande o cartão no pós-venda, em um toque."),
+      fi("doc", "Pronto para imprimir", "Deixe no balcão ou na comanda."),
+      fi("grid", "Com sua marca", "Personalizado com o nome do negócio."),
+      fi("chart", "Mais avaliações", "Mais volume, melhor nota, melhor ranking."),
+    ],
+    endTitle: "Mais avaliações, com um clique.",
+    endLead: "Crie o seu cartão de avaliação agora.",
+  },
+
+  propostas: {
+    slug: "propostas",
+    metaTitle: "Criar Propostas — GMN Profile",
+    metaDesc: "Gere propostas comerciais em PDF para serviços de gestão de perfil do Google, com a sua marca, em segundos.",
+    blocks: [
+      { eyebrow: "Criar Propostas", title: (<>Da análise<br />ao contrato, sem planilha.</>), lead: "Depois da pré-análise, monte uma proposta comercial profissional em segundos: serviços, valores e a sua marca num PDF pronto para enviar — enquanto o cliente ainda está quente.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <ProposalMock /> },
+    ],
+    features: [
+      fi("doc", "PDF profissional", "Proposta com a sua identidade, pronta para enviar."),
+      fi("bolt", "Em segundos", "Monte a partir da análise que você acabou de fazer."),
+      fi("tag", "Serviços e valores", "Pacotes e preços num formato claro."),
+      fi("chat", "Envio direto", "Mande por e-mail ou WhatsApp na hora."),
+      fi("chart", "Fecha mais", "Menos tempo entre o diagnóstico e o sim."),
+    ],
+    endTitle: "Do diagnóstico ao sim, sem fricção.",
+    endLead: "Crie a sua primeira proposta agora.",
+  },
+
+  "pesquisar-categoria": {
+    slug: "pesquisar-categoria",
+    metaTitle: "Pesquisar Categoria — GMN Profile",
+    metaDesc: "Encontre a categoria oficial do Google certa para cada tipo de negócio local, com nome e variações.",
+    blocks: [
+      { eyebrow: "Pesquisar Categoria", title: (<>Ache a categoria<br />oficial do Google.</>), lead: "Digite um termo e veja as categorias oficiais que o Google reconhece, com as variações disponíveis. A categoria certa é um dos fatores de maior peso para aparecer nas buscas.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <CategorySearchMock /> },
+    ],
+    features: [
+      fi("search", "Busca instantânea", "Digite e veja as categorias oficiais na hora."),
+      fi("grid", "Variações", "Todas as opções que o Google reconhece para o termo."),
+      fi("star", "A certa importa", "Categoria é peso alto no ranqueamento local."),
+      fi("doc", "Para o perfil", "Confirme antes de configurar o Google Meu Negócio."),
+      fi("bolt", "Rápido", "Sem adivinhação, direto na fonte oficial."),
+    ],
+    endTitle: "A categoria certa, sem adivinhar.",
+    endLead: "Pesquise a categoria do seu negócio agora.",
+  },
+
+  estatisticas: {
+    slug: "estatisticas",
+    metaTitle: "Estatísticas de Uso — GMN Profile",
+    metaDesc: "Painel agregado do portfólio: saúde média, avaliações respondidas e postagens de todos os perfis numa visão só.",
+    blocks: [
+      { eyebrow: "Estatísticas de Uso", title: (<>Todo o portfólio,<br />numa visão só.</>), lead: "Quem gerencia muitos perfis precisa de visão de conjunto. A gente soma tudo: locais, saúde média, avaliações respondidas e postagens — o resumo da sua operação num painel.", primary: "Começar grátis", ghost: "Ver como funciona", mock: <PortfolioMock /> },
+    ],
+    features: [
+      fi("grid", "Visão agregada", "Todos os perfis somados, não um por um."),
+      fi("chart", "Saúde média", "O estado geral da carteira de clientes."),
+      fi("star", "Avaliações", "Total respondido no portfólio inteiro."),
+      fi("calendar", "Postagens", "Volume de conteúdo publicado no mês."),
+      fi("users", "Para agências", "Prove a entrega do time num painel só."),
+    ],
+    endTitle: "A sua operação inteira, num painel.",
+    endLead: "Veja as estatísticas do portfólio agora.",
   },
 };
 
