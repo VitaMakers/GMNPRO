@@ -17,7 +17,7 @@ const STEPS: Step[] = [
   {
     emoji: "👋",
     title: "Bem-vindo ao GMN Profile",
-    body: "Aqui você cuida do seu Google Meu Negócio num lugar só: fotos, postagens, avaliações e desempenho. Vou te mostrar o caminho em 1 minuto.",
+    body: "Aqui você cuida do seu Google Meu Negócio em um lugar só: fotos, postagens, avaliações e desempenho. Vou te mostrar o caminho em 1 minuto.",
   },
   {
     emoji: "🏢",

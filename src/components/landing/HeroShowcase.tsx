@@ -1,10 +1,10 @@
-const MENU = ["Agendamento", "Avaliações", "Desempenho", "Análise de Ranking", "Prospecção", "Relatórios"];
+const MENU = ["Agendamento", "Avaliações", "Desempenho", "Ranking", "Prospecção", "Proteção"];
 const BARS = [38, 58, 50, 72, 64, 82, 90];
 
 /** Prévia do app numa moldura de navegador — dá peso de "produto real" no hero. */
 export default function HeroShowcase() {
   return (
-    <div className="relative mx-auto max-w-4xl">
+    <div className="relative w-full">
       <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-2xl shadow-slate-300/50">
         <div className="flex items-center gap-2 border-b border-border bg-surface-2 px-4 py-2.5">
           <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
@@ -34,16 +34,16 @@ export default function HeroShowcase() {
               </div>
               <span className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-semibold text-white">Exportar</span>
             </div>
-            <div className="mt-4 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-3 gap-2">
               {[
                 ["Visualizações", "4.812", "+22%"],
                 ["Contatos", "318", "+15%"],
                 ["Rotas", "1.204", "+9%"],
               ].map(([t, v, d]) => (
-                <div key={t} className="rounded-xl border border-border bg-surface p-3">
-                  <p className="text-[11px] text-muted">{t}</p>
-                  <p className="mt-1 text-lg font-extrabold">{v}</p>
-                  <p className="text-[11px] font-semibold text-brand-2">{d}</p>
+                <div key={t} className="min-w-0 rounded-xl border border-border bg-surface p-2.5">
+                  <p className="truncate text-[10px] text-muted">{t}</p>
+                  <p className="mt-1 text-base font-extrabold">{v}</p>
+                  <p className="text-[10px] font-semibold text-brand-2">{d}</p>
                 </div>
               ))}
             </div>
@@ -57,13 +57,6 @@ export default function HeroShowcase() {
             </div>
           </div>
         </div>
-      </div>
-      <span className="absolute -left-4 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-white text-muted shadow-sm sm:grid">‹</span>
-      <span className="absolute -right-4 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-white text-muted shadow-sm sm:grid">›</span>
-      <div className="mt-5 flex justify-center gap-2">
-        {[0, 1, 2, 3].map((d) => (
-          <span key={d} className={`h-2 rounded-full ${d === 0 ? "w-6 bg-brand" : "w-2 bg-border"}`} />
-        ))}
       </div>
     </div>
   );
