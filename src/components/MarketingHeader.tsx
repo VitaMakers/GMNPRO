@@ -6,17 +6,18 @@ const PRODUTO: { title: string; desc: string; links: { label: string; href: stri
     desc: "Diagnóstico completo do perfil: o que falta para ranquear e converter.",
     links: [
       { label: "Análise Completa", href: "/produto/auditoria" },
-      { label: "Pré-análise", href: "/produto/auditoria" },
-      { label: "Checklist de otimização", href: "/checklist" },
+      { label: "Análise Manual", href: "/produto/analise-manual" },
+      { label: "Análise de Avaliações", href: "/produto/analise-avaliacoes" },
+      { label: "Análise de Categorias", href: "/produto/categorias" },
     ],
   },
   {
     title: "Extensão Chrome",
     desc: "Analise qualquer empresa direto no Google e no Maps, sem acesso.",
     links: [
-      { label: "Pré-análise na extensão", href: "/extensao" },
-      { label: "Análise no Google/Maps", href: "/extensao" },
-      { label: "Análise de concorrentes", href: "/prospeccao" },
+      { label: "Extensão de Pré-análise", href: "/produto/extensao" },
+      { label: "Explorar Negócios", href: "/produto/explorar" },
+      { label: "Análise de Concorrentes", href: "/produto/concorrentes" },
     ],
   },
   {
@@ -24,8 +25,8 @@ const PRODUTO: { title: string; desc: string; links: { label: string; href: stri
     desc: "Acompanhe visualizações, contatos e a evolução do seu ranqueamento local.",
     links: [
       { label: "Desempenho", href: "/produto/desempenho" },
-      { label: "Palavras-chave", href: "/desempenho" },
-      { label: "Evolução da análise", href: "/ranking" },
+      { label: "Palavras-chave", href: "/produto/palavras-chave" },
+      { label: "Evolução da análise", href: "/produto/evolucao" },
     ],
   },
   {
@@ -35,18 +36,21 @@ const PRODUTO: { title: string; desc: string; links: { label: string; href: stri
       { label: "Avaliações com IA", href: "/produto/avaliacoes" },
       { label: "Postagens", href: "/produto/agendamento" },
       { label: "Proteção do Perfil", href: "/produto/protecao" },
+      { label: "Cards de Avaliação", href: "/produto/cards-avaliacao" },
     ],
   },
   {
     title: "Ferramentas",
-    desc: "Prospecte clientes, meça o ranking no mapa e entregue relatórios com sua marca.",
+    desc: "Prospecte, meça o ranking e entregue relatórios com a sua marca.",
     links: [
       { label: "Análise de Ranking", href: "/produto/ranking" },
       { label: "Buscar Leads", href: "/produto/prospeccao" },
       { label: "Relatório com sua marca", href: "/produto/relatorio" },
-      { label: "Geotag de fotos", href: "/geotag" },
-      { label: "Gestão de Locais", href: "/locais" },
-      { label: "Equipe", href: "/equipe" },
+      { label: "Criar Propostas", href: "/produto/propostas" },
+      { label: "Geotag de fotos", href: "/produto/geotag" },
+      { label: "Gestão de Locais", href: "/produto/locais" },
+      { label: "Pesquisar Categoria", href: "/produto/pesquisar-categoria" },
+      { label: "Estatísticas de Uso", href: "/produto/estatisticas" },
     ],
   },
 ];
