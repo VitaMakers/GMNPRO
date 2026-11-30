@@ -21,6 +21,8 @@ const links = [
   { href: "/protecao", label: "Proteção" },
   { href: "/cards", label: "Cards" },
   { href: "/estatisticas", label: "Estatísticas" },
+  { href: "/propostas", label: "Propostas" },
+  { href: "/pesquisar-categoria", label: "Categorias" },
   { href: "/suporte", label: "Suporte" },
 ];
 
