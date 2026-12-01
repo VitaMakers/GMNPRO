@@ -234,3 +234,5 @@ body.dk .mc.f{background:rgba(255,255,255,.2)}
 .csopt{flex-wrap:wrap}.csopt>div{min-width:170px;flex:1}
 
 .btn{white-space:nowrap}
+
+.pla{display:grid;place-items:center;width:20px;height:20px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:11px;cursor:pointer;color:var(--mut)}

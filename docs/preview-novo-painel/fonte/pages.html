@@ -2,7 +2,7 @@
 <div class="page" id="p-financeiro">
  <div class="ph"><div><h2>Financeiro</h2><p>O dinheiro da agência em um lugar: o que entrou, o que saiu, o que falta receber e pagar, e o que sobra.</p></div>
   <div style="display:flex;gap:6px;align-items:center"><span class="dd" id="fncad" style="padding:9px 14px">Cadastros ⌄<div class="pop" id="fncadp" style="width:210px"><div class="pi">Clientes</div><div class="pi">Fornecedores</div><div class="pi">Categorias</div><div class="pi">Contas e carteiras</div><div class="pi">Formas de pagamento</div></div></span><button class="bd" id="fnnew" style="background:var(--acc)">+ A receber</button><button class="bd" id="fnpay" style="background:#be123c">+ A pagar</button></div></div>
- <div class="hd" style="margin-bottom:12px;flex-wrap:wrap;gap:8px"><div class="sg" id="fnt"><span class="on" data-v="v">Visão geral</span><span data-v="m">A receber</span><span data-v="d">A pagar</span><span data-v="mv">Movimentações</span><span data-v="fc">Fluxo de caixa</span><span data-v="dre">DRE</span><span data-v="p">Pipeline</span><span data-v="g">Metas</span></div>
+ <div class="hd" style="margin-bottom:12px;flex-wrap:wrap;gap:8px"><div class="sg" id="fnt"><span class="on" data-v="v">Visão geral</span><span data-v="m">A receber</span><span data-v="d">A pagar</span><span data-v="mv">Movimentações</span><span data-v="fc">Fluxo de caixa</span><span data-v="dre">DRE</span><span data-v="g">Metas</span></div>
   <div style="display:flex;gap:6px;align-items:center"><span class="dd" style="padding:8px 12px"><span style="cursor:pointer">‹</span> &nbsp;Novembro de 2026&nbsp; <span style="cursor:pointer">›</span></span><span class="dd" style="padding:8px 12px">Todos clientes ⌄</span><span class="dd" style="padding:8px 12px">Todos fornecedores ⌄</span><span class="dd" style="padding:8px 12px">Todas categorias ⌄</span></div></div>
 
  <div id="fnv">
@@ -68,11 +68,6 @@
  </div>
 
  <div id="fndre" style="display:none"><div class="g"><div class="hd"><div><h3>DRE · demonstrativo de resultado</h3><div class="lab" style="font-size:10.5px">Quanto a agência ganhou de verdade no mês, linha por linha</div></div><div style="display:flex;gap:6px"><span class="sg"><span class="on">Mês</span><span>Trimestre</span><span>Ano</span></span><span class="btn l">Baixar PDF</span></div></div><div id="fndrel" style="margin-top:10px"></div></div></div>
-
- <div id="fnp" style="display:none">
-  <div class="hd" style="margin-bottom:12px"><span class="lab" style="font-size:12px"><b style="color:var(--ink);font-weight:600">24 negócios</b> em aberto · R$ 21.600 · taxa de conversão 38% · ciclo médio 18 dias</span><div style="display:flex;gap:6px"><span class="dd" style="padding:8px 12px">Toda a equipe ⌄</span><button class="bd">+ Novo negócio</button></div></div>
-  <div id="fnkb" style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:start"></div>
- </div>
 
  <div id="fng" style="display:none">
   <div class="row c3" style="align-items:stretch">
@@ -485,6 +480,31 @@
   <div class="g"><h3>Checklist completo</h3><div id="auc" style="margin-top:6px"></div></div>
  </div>
  <span class="btn l" style="cursor:pointer">← Analisar outra empresa</span>
+</div>
+
+<!-- PIPELINE -->
+<div class="page" id="p-pipeline">
+ <div class="ph"><div><h2>Pipeline</h2><p id="plsub">24 negócios abertos · R$ 21.600 por mês em jogo · R$ 9.480 de previsão ponderada</p></div>
+  <div style="display:flex;gap:6px;align-items:center"><span class="search" style="width:190px;padding:9px 14px">Buscar negócio ou lead</span><span class="dd" style="padding:9px 14px">Toda a equipe ⌄</span><button class="bd" id="plnew">+ Novo negócio</button></div></div>
+ <div class="sg" id="plt" style="margin-bottom:14px"><span class="on" data-v="k">Negócios</span><span data-v="l">Leads · 24</span></div>
+
+ <div id="plk">
+  <div class="g" style="margin-bottom:14px"><div class="hd"><b style="font-size:13.5px;font-weight:500">Pipeline aberto por etapa</b><span class="lab" style="font-size:10.5px">Arraste os cartões entre as colunas ou use as setas de cada um</span></div>
+   <div style="display:flex;height:22px;border-radius:99px;overflow:hidden;margin:12px 0 8px;font-size:10.5px;color:#fff;font-weight:600"><i style="width:22%;background:#8fd9cf;color:#0b5d57;font-style:normal;display:grid;place-items:center">22%</i><i style="width:18%;background:#4fc4b6;font-style:normal;display:grid;place-items:center">18%</i><i style="width:44%;background:#14a394;font-style:normal;display:grid;place-items:center">44%</i><i style="width:16%;background:#0b5d57;font-style:normal;display:grid;place-items:center">16%</i></div>
+   <div class="lab" style="font-size:11px;display:flex;gap:18px;flex-wrap:wrap"><span><i class="lgd" style="background:#8fd9cf"></i>Novo lead <b style="color:var(--ink)">R$ 4.700</b></span><span><i class="lgd" style="background:#4fc4b6"></i>Qualificado <b style="color:var(--ink)">R$ 3.900</b></span><span><i class="lgd" style="background:#14a394"></i>Proposta <b style="color:var(--ink)">R$ 9.480</b></span><span><i class="lgd" style="background:#0b5d57"></i>Negociação <b style="color:var(--ink)">R$ 3.520</b></span></div></div>
+  <div id="plkb" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:start"></div>
+ </div>
+
+ <div id="pll" style="display:none">
+  <div class="row c4">
+   <div class="g ac"><span class="lab">Leads quentes (nota 75+)</span><div style="font-size:40px;font-weight:300;line-height:1.15">5</div></div>
+   <div class="g"><span class="lab">Nota média dos leads</span><div style="font-size:40px;font-weight:300;line-height:1.15">61</div></div>
+   <div class="g"><span class="lab">Aguardando primeiro contato</span><div style="font-size:40px;font-weight:300;line-height:1.15">13</div></div>
+   <div class="g"><span class="lab">Viraram negócio no mês</span><div style="font-size:40px;font-weight:300;line-height:1.15">7</div></div>
+  </div>
+  <div class="hd" style="margin-bottom:10px"><div class="sg" id="pllf"></div><div style="display:flex;gap:6px"><span class="btn l" data-go="prospeccao" style="cursor:pointer">Buscar leads na Prospecção</span><button class="bd">+ Adicionar lead</button></div></div>
+  <div class="g"><div class="lcr lab" style="grid-template-columns:36px 1.5fr 1.2fr 1fr 1.3fr 96px 90px 90px 150px;font-size:10.5px;border:0;padding-bottom:2px"><span></span><span>Lead</span><span>Empresa</span><span>Origem</span><span>Nota</span><span>Status</span><span>Valor/mês</span><span>Entrou</span><span></span></div><div id="plll"></div></div>
+ </div>
 </div>
 
 <!-- PROPOSTAS -->
