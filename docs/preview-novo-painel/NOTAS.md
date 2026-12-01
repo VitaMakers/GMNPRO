@@ -42,3 +42,43 @@ Ranking, Pré-análise, Gestão de Locais, Equipe, Relatório.
 - Relatório: capa, destaques do mês e "o que a agência fez" (sugeridos).
 - Fonte do painel: Outfit (prévia) ou Switzer (site).
 - Mapas reais na prévia do relatório: confirmar se carregam no navegador.
+
+## Estado em 01/12/2026 (sessão encerrada aqui)
+
+Abas novas na prévia desde a primeira versão: Financeiro (Visão geral, A receber,
+A pagar, Movimentações, Fluxo de caixa, DRE, Metas), Pipeline (Negócios com
+arrastar, etapas editáveis, cartão editável, tempo de contrato; Leads dentro),
+Soluções de parceiro com Contratos e assinaturas (travado até pagar, liberado
+para administrador). Propostas voltou a ser só proposta + PDF.
+
+Decisões confirmadas pelo dono:
+- Financeiro: pagamento marcado à mão (sem banco); despesas ficam; visível só
+  para o dono e quem tiver "Ver financeiro"; cobrança abre o WhatsApp com texto.
+- Financeiro no fim do menu, ao lado do Suporte; Pipeline abaixo de Desempenho.
+- Pipeline: mover só arrastando; excluir no cartão; etapas renomeáveis e novas.
+- Botão "Adicionar ao Pipeline" na Pré-análise e na Prospecção, com cartão de dados.
+
+## Ligações a construir (preencher uma vez, usar em tudo)
+
+| Informação do negócio | Onde é usada |
+|---|---|
+| Empresa, contato, telefone, e-mail | Ficha do cliente, proposta, contrato, relatório por e-mail, cobrança |
+| Valor mensal | Proposta, contrato, A receber, previsão de receita, meta |
+| Tempo de contrato | Contrato, mês do contrato em A receber, aviso de renovação |
+| Previsão de fechamento | Previsão do mês no Início e no Financeiro, tarefa |
+| Etapa | Funil do Início; em "Ganho" cria o cliente no Financeiro |
+| Responsável | Filtro e meta por pessoa, tarefas |
+| Origem | "Origem dos leads" no Início |
+| Nota e pontos da pré-análise | Nota do lead e texto da proposta |
+
+Outras automações previstas: contrato assinado cria o A receber; conta recorrente
+lança sozinha; marcar pago alimenta Movimentações, Fluxo de caixa e DRE; créditos
+usados por cliente entram no Lucro por cliente; vencimentos viram tarefa e aviso.
+
+## Ainda em aberto
+
+- Aba Relatórios do Financeiro (a referência tinha; não sabemos o conteúdo).
+- Nota do lead (0 a 100) ainda não existe; sugerido calcular pela Pré-análise.
+- Chance de fechar por etapa ainda não é editável na tela.
+- Ficha do cliente com "Documentos" não existe.
+- Os lembretes do topo deste arquivo continuam valendo.
