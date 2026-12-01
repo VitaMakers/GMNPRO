@@ -13,22 +13,24 @@ Números, nomes, valores e preços da prévia são exemplos.
 
 ## Abas já conferidas contra o código atual
 
-Desempenho, Avaliações (com Cards dentro), Análise Completa, Geotag, Análise de
-Ranking, Pré-análise, Gestão de Locais, Equipe, Relatório.
+Todas as abas foram conferidas contra o código. Desempenho, Avaliações (com
+Cards dentro), Análise Completa, Geotag, Análise de Ranking, Pré-análise,
+Gestão de Locais, Equipe, Relatório, e no pente-fino de 01/12 também
+Agendamentos, Proteção, Categorias, Prospecção, Propostas, Estatísticas e
+Suporte (ver a seção "Pente-fino" abaixo).
 
 ## Pendências antes da prévia final
 
-1. Conferir contra o código as abas que faltam: Agendamentos, Proteção,
-   Categorias, Prospecção, Propostas, Estatísticas e Suporte.
-2. Manter na construção as abas que ficaram fora da prévia: **Admin** (só o
-   administrador), **Indicação** (afiliados) e **Assinatura**.
+1. **Admin**, **Indicação** e **Assinatura** já entraram na prévia (01/12).
+   Admin fica marcada "só administrador".
 3. Início financeiro depende de três cadastros novos: clientes e contratos,
    pipeline de negócios, tarefas. A explicação do módulo financeiro ainda vem.
 4. Soluções de parceiro / Contratos e assinaturas (base: SignuDoc, MIT):
    - travado até o pagamento, liberado para administrador;
-   - preço proposto: R$ 19,90/mês assinante, R$ 39,90 por fora, 15 documentos,
-     +15 por R$ 9,90 (a confirmar; o preço por fora precisa existir de verdade);
-   - nome "GMN Sign" é provisório;
+   - nome agora **Signa** (sem "GMN"); é um nome de trabalho, dá para trocar
+     num só find-replace. Alternativas: Pacto, Firma, Firmado, Selo;
+   - preço: **R$ 19,90/mês é o preço de assinante GMN**; **R$ 39,90/mês é o
+     preço por fora** (quem não assina). 15 documentos/mês, +15 por R$ 9,90;
    - telas de assinatura do SignuDoc são só em inglês, um PDF por documento,
      sem ICP-Brasil; validar com advogado.
 
@@ -78,7 +80,50 @@ usados por cliente entram no Lucro por cliente; vencimentos viram tarefa e aviso
 ## Ainda em aberto
 
 - Aba Relatórios do Financeiro (a referência tinha; não sabemos o conteúdo).
-- Nota do lead (0 a 100) ainda não existe; sugerido calcular pela Pré-análise.
 - Chance de fechar por etapa ainda não é editável na tela.
 - Ficha do cliente com "Documentos" não existe.
 - Os lembretes do topo deste arquivo continuam valendo.
+
+## Estado em 01/12/2026 (sessão 2)
+
+Nome e preço da solução de contratos: "GMN Sign" virou **Signa**; o texto deixa
+claro que R$ 19,90/mês é o preço de assinante GMN e R$ 39,90/mês é o preço por
+fora.
+
+Pente-fino (conferência contra o código) das 7 abas que faltavam. Correções
+fiéis feitas:
+- **Suporte**: agora mostra o número do WhatsApp (+55 (15) 99187-6671), o canal
+  de e-mail (contato@vitamakers.com.br) e as dicas "antes de chamar" — tudo isso
+  existe no sistema real e faltava. O FAQ foi mantido como melhoria.
+- **Estatísticas**: realinhada ao real, que hoje agrega só a **saúde da
+  carteira** (não visualizações/ligações/rotas — isso vive no Desempenho).
+  Virou saúde por perfil (barras) + distribuição por faixa.
+- **Prospecção**: adicionadas as ações "Ver ranking" e "Ver no Maps" (existem no
+  real).
+
+Mantidos de propósito (extras pedidos pelo dono ou claramente melhores), com o
+aviso de que não existem hoje no código:
+- Agendamentos: clicar no post e ver a prévia, editar, "Escrever com IA" e
+  "Preparar foto na Geotag" (ligação Geotag↔Agendamentos que o dono aprovou).
+- Prospecção: botão "+ Pipeline" e a coluna "Situação" (tags de oportunidade).
+- Proteção e Categorias: blocos "Para que serve" e o painel "No seu perfil".
+
+Abas novas na prévia:
+- **Assinatura**: plano atual, alternador Mensal/Anual (−6%), 3 planos
+  (Essencial R$ 20, Agência 2 R$ 97, Agência 4 R$ 130), "Gerenciar assinatura".
+- **Indicação** (afiliados): link de indicação, visitas/cadastros/pagantes,
+  comissão acumulada (20% recorrente) e a tabela de indicações.
+- **Admin** (marcada "só administrador"): MRR, resumo do mês, cadastros/dia,
+  conversão, próximas cobranças, fluxo do mês (com custos Stripe/Data), métricas,
+  "Todas as contas" (ativos/em teste/expirados com ações) e afiliados.
+
+Nota do lead e conexões:
+- **Nota do lead (0–100)**: aparece no cartão do Pipeline, no modal do negócio e
+  na hora de adicionar ao Pipeline. É apresentada como vinda da Pré-análise
+  (perfil fraco, sem site, poucas avaliações = mais oportunidade). Na prévia o
+  número é um exemplo estável por nome; no sistema real viria do cálculo da
+  Pré-análise.
+- **Conexões**: o modal "Dados do negócio" mostra, com atalhos, para onde cada
+  informação vai: Proposta, Contrato (Signa), A receber (Financeiro), Previsão
+  de receita e Avisos de renovação — demonstrando o "preencheu uma vez, usa em
+  tudo".

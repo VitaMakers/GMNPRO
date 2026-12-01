@@ -62,12 +62,16 @@ icons={
 'coin':'<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-1-1.600-1.500-2.800-1.500-1.700 0-3 .9-3 2.200 0 3 6 1.400 6 4.300 0 1.300-1.300 2.200-3 2.200-1.300 0-2.500-.600-3-1.600M12 5.800v1.900M12 16.400v1.800"/>',
 'kanban':'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="16" y="4" width="5" height="13" rx="1.5"/>',
 'help':'<circle cx="12" cy="12" r="9"/><path d="M9.500 9a2.500 2.500 0 0 1 4.500 1.500c0 1.500-2 1.800-2 3M12 17h.01"/>',
+'gift':'<path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M3 8h18v4H3zM12 8v13"/><path d="M12 8S10.5 3.5 8 4.5 10 8 12 8zM12 8s1.5-4.5 4-3.5S14 8 12 8z"/>',
+'card':'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+'crown':'<path d="M3 7l4.5 4L12 4.5 16.5 11 21 7v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 19h18"/>',
 }
 nav=[('Geral',[('inicio','Início','home'),('desempenho','Desempenho','chart'),('pipeline','Pipeline','kanban'),('estatisticas','Estatísticas','bars')]),
 ('Perfil',[('avaliacoes','Avaliações','star'),('checklist','Análise Completa','check'),('protecao','Proteção','shield'),('categorias','Categorias','tag')]),
 ('Conteúdo',[('agendamento','Agendamentos','cal'),('geotag','Geotag','pin')]),
 ('Agência',[('ranking','Análise de Ranking','grid'),('prospeccao','Prospecção','target'),('auditoria','Pré-análise','scan'),('propostas','Propostas','doc'),('relatorio','Relatório','mail'),('locais','Gestão de Locais','store'),('equipe','Equipe','team')]),
-('Conta',[('solucoes','Soluções de parceiro','box'),('financeiro','Financeiro','coin'),('suporte','Suporte','help')])]
+('Conta',[('solucoes','Soluções de parceiro','box'),('indicacao','Indicação','gift'),('assinatura','Assinatura','card'),('financeiro','Financeiro','coin'),('suporte','Suporte','help')]),
+('Administração',[('admin','Admin','crown')])]
 navhtml=''
 for g,items in nav:
     navhtml+=f'<div class="grp">{g}</div>'
