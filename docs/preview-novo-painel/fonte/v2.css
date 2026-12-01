@@ -232,3 +232,5 @@ body.dk .mc.f{background:rgba(255,255,255,.2)}
 .cstb{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}.cstb th{text-align:left;color:#94a3b8;font-weight:600;font-size:11px;padding:8px 6px}.cstb td{padding:10px 6px;border-top:1px solid #f0f2f8}
 
 .csopt{flex-wrap:wrap}.csopt>div{min-width:170px;flex:1}
+
+.btn{white-space:nowrap}

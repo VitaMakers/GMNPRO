@@ -59,9 +59,10 @@ icons={
 'team':'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 7M18 14.500a6 6 0 0 1 3.500 5.500"/>',
 'mail':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 'box':'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+'coin':'<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-1-1.600-1.500-2.800-1.500-1.700 0-3 .9-3 2.200 0 3 6 1.400 6 4.300 0 1.300-1.300 2.200-3 2.200-1.300 0-2.500-.600-3-1.600M12 5.800v1.900M12 16.400v1.800"/>',
 'help':'<circle cx="12" cy="12" r="9"/><path d="M9.500 9a2.500 2.500 0 0 1 4.500 1.500c0 1.500-2 1.800-2 3M12 17h.01"/>',
 }
-nav=[('Geral',[('inicio','Início','home'),('desempenho','Desempenho','chart'),('estatisticas','Estatísticas','bars')]),
+nav=[('Geral',[('inicio','Início','home'),('financeiro','Financeiro','coin'),('desempenho','Desempenho','chart'),('estatisticas','Estatísticas','bars')]),
 ('Perfil',[('avaliacoes','Avaliações','star'),('checklist','Análise Completa','check'),('protecao','Proteção','shield'),('categorias','Categorias','tag')]),
 ('Conteúdo',[('agendamento','Agendamentos','cal'),('geotag','Geotag','pin')]),
 ('Agência',[('ranking','Análise de Ranking','grid'),('prospeccao','Prospecção','target'),('auditoria','Pré-análise','scan'),('propostas','Propostas','doc'),('relatorio','Relatório','mail'),('locais','Gestão de Locais','store'),('equipe','Equipe','team')]),
