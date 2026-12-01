@@ -1,31 +1,34 @@
 <!-- FINANCEIRO -->
 <div class="page" id="p-financeiro">
- <div class="ph"><div><h2>Financeiro</h2><p>O dinheiro da agência em um lugar: o que entra todo mês, quem está em dia, o que está para fechar e o que sobra.</p></div>
-  <div style="display:flex;gap:8px;align-items:center"><span class="sg"><span>Out</span><span class="on">Novembro</span><span>Dez</span></span><button class="bd" id="fnnew">+ Novo cliente</button></div></div>
- <div class="sg" id="fnt" style="margin-bottom:14px"><span class="on" data-v="v">Visão geral</span><span data-v="m">Clientes e mensalidades</span><span data-v="p">Pipeline de vendas</span><span data-v="d">Despesas</span><span data-v="g">Metas</span></div>
+ <div class="ph"><div><h2>Financeiro</h2><p>O dinheiro da agência em um lugar: o que entrou, o que saiu, o que falta receber e pagar, e o que sobra.</p></div>
+  <div style="display:flex;gap:6px;align-items:center"><span class="dd" id="fncad" style="padding:9px 14px">Cadastros ⌄<div class="pop" id="fncadp" style="width:210px"><div class="pi">Clientes</div><div class="pi">Fornecedores</div><div class="pi">Categorias</div><div class="pi">Contas e carteiras</div><div class="pi">Formas de pagamento</div></div></span><button class="bd" id="fnnew" style="background:var(--acc)">+ A receber</button><button class="bd" id="fnpay" style="background:#be123c">+ A pagar</button></div></div>
+ <div class="hd" style="margin-bottom:12px;flex-wrap:wrap;gap:8px"><div class="sg" id="fnt"><span class="on" data-v="v">Visão geral</span><span data-v="m">A receber</span><span data-v="d">A pagar</span><span data-v="mv">Movimentações</span><span data-v="fc">Fluxo de caixa</span><span data-v="dre">DRE</span><span data-v="p">Pipeline</span><span data-v="g">Metas</span></div>
+  <div style="display:flex;gap:6px;align-items:center"><span class="dd" style="padding:8px 12px"><span style="cursor:pointer">‹</span> &nbsp;Novembro de 2026&nbsp; <span style="cursor:pointer">›</span></span><span class="dd" style="padding:8px 12px">Todos clientes ⌄</span><span class="dd" style="padding:8px 12px">Todos fornecedores ⌄</span><span class="dd" style="padding:8px 12px">Todas categorias ⌄</span></div></div>
 
  <div id="fnv">
-  <div class="k5" style="margin-bottom:14px">
-   <div class="g kc ac" style="padding-bottom:14px"><span class="lab">Faturamento do mês</span><b>R$ 18.400</b><span class="cp">↑ 12%</span><small>vs outubro</small></div>
-   <div class="g kc" style="padding-bottom:14px"><span class="lab">Recebido até hoje</span><b>R$ 16.348</b><span class="cp">89% do mês</span></div>
-   <div class="g kc" style="padding-bottom:14px"><span class="lab">A receber</span><b>R$ 1.462</b><span class="cp w">2 clientes</span></div>
-   <div class="g kc" style="padding-bottom:14px"><span class="lab">Em atraso</span><b style="color:#be123c">R$ 590</b><span class="cp b">1 cliente</span></div>
-   <div class="g kc" style="padding-bottom:14px"><span class="lab">Sobra estimada</span><b>R$ 7.976</b><span class="cp">43% de margem</span></div>
+  <div class="row c3">
+   <div class="g ac"><span class="lab" style="letter-spacing:.06em;text-transform:uppercase;font-size:10px">Receita recebida</span><div style="font-size:32px;font-weight:400;margin:6px 0 4px">R$ 16.348</div><div style="font-size:11.5px;opacity:.85">+ R$ 2.052 a receber · 16 lançamentos</div></div>
+   <div class="g" style="background:linear-gradient(150deg,#9f1239,#7f1d2f);color:#fff;border-color:rgba(255,255,255,.3)"><span style="letter-spacing:.06em;text-transform:uppercase;font-size:10px;opacity:.8">Despesas pagas</span><div style="font-size:32px;font-weight:400;margin:6px 0 4px">R$ 9.524</div><div style="font-size:11.5px;opacity:.85">Fixa R$ 8.077 · Variável R$ 1.447 · − R$ 900 a pagar</div></div>
+   <div class="g dkc"><span style="letter-spacing:.06em;text-transform:uppercase;font-size:10px;opacity:.7">Lucro realizado</span><div style="font-size:32px;font-weight:400;margin:6px 0 4px">R$ 6.824</div><div style="font-size:11.5px;opacity:.8">Projetado: R$ 7.976 · margem 43%</div></div>
   </div>
-  <div class="row" style="grid-template-columns:2fr 1fr">
-   <div class="g"><div class="hd"><div><h3>Receita x despesas</h3><div class="lab" style="font-size:10.5px">Últimos 12 meses · a linha é o que sobrou</div></div><span class="lab" style="font-size:10.5px"><i class="lgd" style="background:var(--acc)"></i>Receita <i class="lgd" style="background:var(--hatch);margin-left:8px"></i>Despesas <span style="margin-left:8px">— Sobra</span></span></div><div id="fnch"></div></div>
-   <div class="g"><h3>De onde vem a receita</h3><div class="lab" style="font-size:10.5px">Novembro</div><div id="fndn"></div>
-    <div class="s" style="margin-top:10px;font-size:11px"><b style="display:inline;font-size:11px;font-weight:600">78%</b> da receita é recorrente: entra todo mês sem nova venda.</div></div>
+  <div class="row c3">
+   <div class="g" style="border-top:3px solid var(--acc2);cursor:pointer" data-fn="m"><div class="hd"><div><span class="lab" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">A receber</span><div style="font-size:24px;font-weight:500;color:var(--acc)">R$ 2.052</div><div class="lab" style="font-size:11px">3 lançamentos · 1 vencido há 10 dias</div></div><span style="color:var(--acc)"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div></div>
+   <div class="g" style="border-top:3px solid #be123c;cursor:pointer" data-fn="d"><div class="hd"><div><span class="lab" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">A pagar</span><div style="font-size:24px;font-weight:500;color:#be123c">R$ 900</div><div class="lab" style="font-size:11px">1 lançamento · vence hoje</div></div><span style="color:#be123c"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div></div>
+   <div class="g" style="border-top:3px solid var(--ink);cursor:pointer" data-fn="fc"><div class="hd"><div><span class="lab" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">Saldo</span><div style="font-size:24px;font-weight:500">R$ 1.152</div><div class="lab" style="font-size:11px">A receber menos a pagar no período</div></div><span><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div></div>
   </div>
-  <div class="row" style="grid-template-columns:1.1fr 1fr 1fr">
-   <div class="g"><div class="hd"><h3>A receber nos próximos dias</h3><span class="rb ic" style="width:32px;height:32px" data-fn="m">↗</span></div><div id="fnrc" style="margin-top:6px"></div></div>
-   <div class="g"><div class="hd"><h3>Meta do mês</h3><span class="cp">112%</span></div>
-    <div style="font-size:30px;font-weight:400;margin-top:8px">R$ 18.400 <span style="font-size:12px;color:var(--mut)">de R$ 16.500</span></div>
-    <div class="fb" style="margin:28px 0 14px"><i class="grad" style="width:78%"></i><i class="ht" style="width:8%"></i><span class="t" style="left:70%">Meta</span><span class="m" style="left:70%"></span></div>
-    <div class="tg" style="font-size:12.5px"><span>Novos clientes</span><b style="font-weight:500">3 de 4</b></div><div class="tg" style="font-size:12.5px"><span>Cancelamentos</span><b style="font-weight:500">0</b></div><div class="tg" style="font-size:12.5px"><span>Ticket médio</span><b style="font-weight:500">R$ 1.189</b></div></div>
-   <div class="g dkc"><span style="font-size:11px;opacity:.75">↗ Previsão para dezembro</span><div style="font-size:30px;margin:10px 0 2px">R$ 19.840</div><div style="font-size:11px;opacity:.7">mensalidades + propostas com chance de fechar</div>
-    <div style="margin-top:14px"><span class="dc" style="display:flex;margin:0 0 7px"><i>✓</i>R$ 14.272 em mensalidades ativas</span><span class="dc" style="display:flex;margin:0 0 7px"><i>✓</i>R$ 3.468 em propostas (chance acima de 60%)</span><span class="dc" style="display:flex;margin:0"><i>✓</i>R$ 2.100 em serviços avulsos agendados</span></div>
-    <div style="margin-top:auto;border-top:1px solid rgba(255,255,255,.14);padding-top:10px;font-size:11px;opacity:.75">2 contratos vencem em dezembro: renove antes do dia 15.</div></div>
+  <div class="row c3">
+   <div class="g"><span class="lab" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">Receita recorrente</span><div style="font-size:22px;font-weight:500;margin-top:4px">R$ 14.272</div><div class="lab" style="font-size:11px">Por mês · soma das mensalidades ativas</div></div>
+   <div class="g"><span class="lab" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">Ticket médio</span><div style="font-size:22px;font-weight:500;margin-top:4px">R$ 1.189</div><div class="lab" style="font-size:11px">Mensalidade média por cliente</div></div>
+   <div class="g"><span class="lab" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">Inadimplência</span><div style="font-size:22px;font-weight:500;margin-top:4px;color:#b45309">3%</div><div class="lab" style="font-size:11px">R$ 590 vencido · 1 cliente em atraso</div></div>
+  </div>
+  <div class="row c2" style="align-items:start">
+   <div class="g"><h3>Fluxo mensal</h3><div class="lab" style="font-size:10.5px">Entradas x saídas · saldo líquido à direita, últimos 6 meses</div><div class="lab" style="font-size:10.5px;margin-top:6px"><i class="lgd" style="background:var(--acc2);border-radius:9px"></i>Entradas <i class="lgd" style="background:#be123c;border-radius:9px;margin-left:8px"></i>Saídas</div><div id="fnfm" style="margin-top:8px"></div></div>
+   <div class="g"><h3>Despesas por categoria</h3><div class="lab" style="font-size:10.5px">Agrupadas por tipo · pago e a pagar</div><div id="fndcat" style="margin-top:8px"></div></div>
+  </div>
+  <div class="g" style="margin-bottom:14px"><div class="hd"><div><h3>Lucro por cliente</h3><div class="lab" style="font-size:10.5px">Receita menos custos vinculados ao cliente</div></div><span class="sg" id="fnlc"><span>Competência</span><span class="on">Fluxo de caixa</span></span></div><div id="fnlcl" style="margin-top:8px"></div></div>
+  <div class="row c2">
+   <div class="g"><div class="hd"><h3>Meta do mês</h3><span class="cp">112%</span></div><div style="font-size:26px;font-weight:400;margin-top:6px">R$ 18.400 <span style="font-size:12px;color:var(--mut)">de R$ 16.500</span></div><div class="fb" style="margin:26px 0 6px"><i class="grad" style="width:78%"></i><i class="ht" style="width:8%"></i><span class="t" style="left:70%">Meta</span><span class="m" style="left:70%"></span></div></div>
+   <div class="g dkc"><span style="font-size:11px;opacity:.75">↗ Previsão para dezembro</span><div style="font-size:26px;margin:8px 0 2px">R$ 19.840</div><div style="font-size:11.5px;opacity:.75">R$ 14.272 em mensalidades · R$ 3.468 em propostas com chance acima de 60% · R$ 2.100 em avulsos agendados</div></div>
   </div>
  </div>
 
@@ -36,18 +39,25 @@
    <div class="hd" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px;font-size:12.5px"><span class="lab">12 clientes ativos</span><span>Mensalidades: <b style="font-weight:600">R$ 14.272</b> · Recebido: <b style="font-weight:600;color:#15803d">R$ 12.220</b> · Em aberto: <b style="font-weight:600;color:#b45309">R$ 1.462</b> · Atrasado: <b style="font-weight:600;color:#be123c">R$ 590</b></span></div></div>
  </div>
 
+
+ <div id="fnd" style="display:none"><div class="g"><div class="hd" style="flex-wrap:wrap;gap:8px"><span class="sg"><span class="on">Todas · 8</span><span>Pagas · 7</span><span>A pagar · 1</span></span><div style="display:flex;gap:6px"><span class="btn l">Exportar</span></div></div>
+  <div class="lcr lab" style="grid-template-columns:1.5fr 1fr 1fr 90px 80px 80px 96px 150px;font-size:10.5px;border:0;padding-bottom:2px;margin-top:8px"><span>Despesa</span><span>Fornecedor</span><span>Categoria</span><span>Valor</span><span>Vence</span><span>Tipo</span><span>Status</span><span></span></div><div id="fndl"></div>
+  <div class="hd" style="border-top:1px solid var(--line);margin-top:4px;padding-top:12px;font-size:12.5px"><span class="lab">8 lançamentos</span><span>Total: <b style="font-weight:600">R$ 10.424</b> · Pago: <b style="font-weight:600;color:#15803d">R$ 9.524</b> · A pagar: <b style="font-weight:600;color:#be123c">R$ 900</b></span></div></div></div>
+
+ <div id="fnmv" style="display:none"><div class="g"><div class="hd"><div><h3>Movimentações</h3><div class="lab" style="font-size:10.5px">Tudo que entrou e saiu, em ordem de data</div></div><div style="display:flex;gap:6px"><span class="sg"><span class="on">Tudo</span><span>Entradas</span><span>Saídas</span></span><span class="btn l">Exportar</span></div></div>
+  <div class="lcr lab" style="grid-template-columns:70px 1.6fr 1fr 1fr 110px 110px;font-size:10.5px;border:0;padding-bottom:2px;margin-top:8px"><span>Data</span><span>Descrição</span><span>Cliente / fornecedor</span><span>Categoria</span><span style="text-align:right">Valor</span><span style="text-align:right">Saldo</span></div><div id="fnmvl"></div></div></div>
+
+ <div id="fnfc" style="display:none">
+  <div class="row c4"><div class="g kv"><span class="lab">Saldo inicial</span><b>R$ 4.200</b></div><div class="g kv"><span class="lab">Entradas</span><b style="color:var(--acc)">R$ 16.348</b></div><div class="g kv"><span class="lab">Saídas</span><b style="color:#be123c">R$ 9.524</b></div><div class="g kv dkc"><span class="lab" style="color:rgba(255,255,255,.6)">Saldo hoje</span><b>R$ 11.024</b></div></div>
+  <div class="row" style="grid-template-columns:1.6fr 1fr;align-items:start"><div class="g"><div class="hd"><div><h3>Fluxo de caixa</h3><div class="lab" style="font-size:10.5px">Por semana · a linha é o saldo acumulado · a parte clara é previsão</div></div><span class="sg"><span>Dia</span><span class="on">Semana</span><span>Mês</span></span></div><div id="fnfcc"></div></div>
+   <div class="g"><h3>Próximos 30 dias</h3><div class="lab" style="font-size:10.5px">O que já está previsto para entrar e sair</div><div id="fnfcl" style="margin-top:6px"></div></div></div>
+ </div>
+
+ <div id="fndre" style="display:none"><div class="g"><div class="hd"><div><h3>DRE · demonstrativo de resultado</h3><div class="lab" style="font-size:10.5px">Quanto a agência ganhou de verdade no mês, linha por linha</div></div><div style="display:flex;gap:6px"><span class="sg"><span class="on">Mês</span><span>Trimestre</span><span>Ano</span></span><span class="btn l">Baixar PDF</span></div></div><div id="fndrel" style="margin-top:10px"></div></div></div>
+
  <div id="fnp" style="display:none">
   <div class="hd" style="margin-bottom:12px"><span class="lab" style="font-size:12px"><b style="color:var(--ink);font-weight:600">24 negócios</b> em aberto · R$ 21.600 · taxa de conversão 38% · ciclo médio 18 dias</span><div style="display:flex;gap:6px"><span class="dd" style="padding:8px 12px">Toda a equipe ⌄</span><button class="bd">+ Novo negócio</button></div></div>
   <div id="fnkb" style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:start"></div>
- </div>
-
- <div id="fnd" style="display:none">
-  <div class="row" style="grid-template-columns:1.6fr 1fr;align-items:start">
-   <div class="g"><div class="hd"><h3>Despesas de novembro</h3><button class="bd">+ Nova despesa</button></div>
-    <div class="lcr lab" style="grid-template-columns:1.6fr 1fr 90px 90px 90px;font-size:10.5px;border:0;padding-bottom:2px;margin-top:8px"><span>Despesa</span><span>Categoria</span><span>Valor</span><span>Vence</span><span>Tipo</span></div><div id="fndl"></div></div>
-   <div><div class="g" style="margin-bottom:14px"><h3>Por categoria</h3><div id="fndc" style="margin-top:8px"></div></div>
-    <div class="g ac"><span class="lab">Resultado de novembro</span><div style="font-size:15px;margin-top:8px;line-height:1.9"><div class="hd"><span>Receita</span><b style="font-weight:500">R$ 18.400</b></div><div class="hd"><span>Despesas</span><b style="font-weight:500">− R$ 10.424</b></div><div class="hd" style="border-top:1px solid rgba(255,255,255,.3);margin-top:4px;padding-top:4px"><span>Sobra</span><b style="font-size:20px;font-weight:500">R$ 7.976</b></div></div></div></div>
-  </div>
  </div>
 
  <div id="fng" style="display:none">
