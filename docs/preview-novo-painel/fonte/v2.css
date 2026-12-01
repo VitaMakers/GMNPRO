@@ -236,3 +236,7 @@ body.dk .mc.f{background:rgba(255,255,255,.2)}
 .btn{white-space:nowrap}
 
 .pla{display:grid;place-items:center;width:20px;height:20px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:11px;cursor:pointer;color:var(--mut)}
+
+.plnm{outline:0;border-radius:6px;padding:1px 4px;cursor:text;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plnm:hover{background:var(--sub)}.plnm:focus{background:var(--card);box-shadow:0 0 0 2px var(--acc2);text-overflow:clip}
+.pldel{cursor:pointer;margin-left:4px;opacity:.5}.pldel:hover{opacity:1;color:#be123c}
+.pldrop{display:none;margin-top:8px;border:1.5px dashed var(--acc2);border-radius:12px;padding:12px;text-align:center;font-size:11px;color:var(--acc)}.plcol.ov{outline:2px solid var(--acc2)}.plcol.ov .pldrop{display:block}

@@ -63,10 +63,10 @@ icons={
 'kanban':'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="16" y="4" width="5" height="13" rx="1.5"/>',
 'help':'<circle cx="12" cy="12" r="9"/><path d="M9.500 9a2.500 2.500 0 0 1 4.500 1.500c0 1.500-2 1.800-2 3M12 17h.01"/>',
 }
-nav=[('Geral',[('inicio','Início','home'),('desempenho','Desempenho','chart'),('estatisticas','Estatísticas','bars')]),
+nav=[('Geral',[('inicio','Início','home'),('desempenho','Desempenho','chart'),('pipeline','Pipeline','kanban'),('estatisticas','Estatísticas','bars')]),
 ('Perfil',[('avaliacoes','Avaliações','star'),('checklist','Análise Completa','check'),('protecao','Proteção','shield'),('categorias','Categorias','tag')]),
 ('Conteúdo',[('agendamento','Agendamentos','cal'),('geotag','Geotag','pin')]),
-('Agência',[('ranking','Análise de Ranking','grid'),('prospeccao','Prospecção','target'),('auditoria','Pré-análise','scan'),('pipeline','Pipeline','kanban'),('propostas','Propostas','doc'),('relatorio','Relatório','mail'),('locais','Gestão de Locais','store'),('equipe','Equipe','team')]),
+('Agência',[('ranking','Análise de Ranking','grid'),('prospeccao','Prospecção','target'),('auditoria','Pré-análise','scan'),('propostas','Propostas','doc'),('relatorio','Relatório','mail'),('locais','Gestão de Locais','store'),('equipe','Equipe','team')]),
 ('Conta',[('solucoes','Soluções de parceiro','box'),('financeiro','Financeiro','coin'),('suporte','Suporte','help')])]
 navhtml=''
 for g,items in nav:
