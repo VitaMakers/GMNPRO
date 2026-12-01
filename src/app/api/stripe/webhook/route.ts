@@ -22,6 +22,19 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+
+  // Idempotência: cada event.id é processado uma vez (a Stripe reentrega eventos).
+  try {
+    const { error: dup } = await admin
+      .from("processed_webhook_events")
+      .insert({ event_id: event.id, type: event.type });
+    if (dup) {
+      if ((dup as { code?: string }).code === "23505")
+        return NextResponse.json({ received: true, duplicate: true });
+      // Outro erro (ex.: tabela ainda não migrada): segue processando (best-effort).
+    }
+  } catch { /* best-effort: não bloqueia o webhook */ }
+
   const ts = () => new Date().toISOString();
   const periodEnd = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
 

@@ -183,6 +183,9 @@ export default function AgendamentoDashboard({
 
       let mediaUrl: string | null = null;
       if (file) {
+        const okTypes = ["image/jpeg", "image/png", "image/webp"];
+        if (!okTypes.includes(file.type)) throw new Error("Envie uma imagem JPG, PNG ou WEBP.");
+        if (file.size > 10 * 1024 * 1024) throw new Error("A imagem pode ter no máximo 10 MB.");
         const path = `${user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
         const { error: upErr } = await supabase.storage.from("post-media").upload(path, file);
         if (upErr) throw upErr;

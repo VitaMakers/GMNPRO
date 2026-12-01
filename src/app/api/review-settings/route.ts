@@ -19,6 +19,7 @@ export async function GET(request: Request) {
     .select(
       "keywords, tone, signature, provider, examples, api_key, auto_reply, auto_reply_negatives, banned_words",
     )
+    .eq("user_id", user.id)
     .eq("location_name", location)
     .maybeSingle();
 

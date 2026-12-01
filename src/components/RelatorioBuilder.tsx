@@ -249,6 +249,9 @@ export default function RelatorioBuilder({ locations, initialBranding, share }: 
   async function onLogo(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const okTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!okTypes.includes(file.type)) { setBrandMsg("Envie uma imagem JPG, PNG ou WEBP."); return; }
+    if (file.size > 5 * 1024 * 1024) { setBrandMsg("O logo pode ter no máximo 5 MB."); return; }
     setUploading(true);
     setBrandMsg("");
     try {
