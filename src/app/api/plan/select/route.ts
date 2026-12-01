@@ -42,8 +42,10 @@ export async function POST(request: Request) {
     existing?.trial_ends_at ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   // 1) Cria/garante a linha só com colunas base (sempre existem) — isto é o
-  //    que faz o portão liberar o acesso.
-  const { error } = await supabase
+  //    que faz o portão liberar o acesso. Escrita via service_role: a RLS de
+  //    subscriptions é só-leitura para o usuário (ver 0034).
+  const admin = createAdminClient();
+  const { error } = await admin
     .from("subscriptions")
     .upsert({ user_id: user.id, trial_ends_at: trialEnds }, { onConflict: "user_id" });
 
@@ -51,7 +53,7 @@ export async function POST(request: Request) {
 
   // 2) Salva o tier escolhido — best-effort (ignora se a coluna 'tier' ainda
   //    não existir no banco, para não travar a escolha do plano).
-  await supabase.from("subscriptions").update({ tier }).eq("user_id", user.id);
+  await admin.from("subscriptions").update({ tier }).eq("user_id", user.id);
 
   // 3) Boas-vindas no WhatsApp (do suporte) — uma única vez por pessoa, assim
   //    que entra no teste. Best-effort: se não houver telefone ou provedor de
@@ -76,7 +78,6 @@ export async function POST(request: Request) {
   await supabase.auth.updateUser({
     data: {
       plan_chosen: true,
-      plan_tier: tier,
       ...(cleanPhone ? { phone: cleanPhone } : {}),
       ...(welcomeSent ? { welcome_sent: true, welcome_sent_at: new Date().toISOString() } : {}),
     },
