@@ -1,0 +1,158 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a2149;--ink:#12233f;--mut:#5d6b84;--acc:#0f766e;--acc2:#0d9488;--bright:#22c7b8;--dark:#0b1b33;--amber:#d97706;--red:#dc2626}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Switzer',sans-serif;color:var(--ink);min-height:100vh;
+ background:radial-gradient(900px 600px at 12% 8%,#bfe7e1 0,transparent 60%),radial-gradient(800px 700px at 88% 22%,#c9d6ee 0,transparent 60%),radial-gradient(900px 700px at 50% 95%,#e9dcc9 0,transparent 60%),#dfe7ee}
+.shell{display:flex;gap:18px;max-width:1280px;margin:0 auto;padding:16px}
+/* rail */
+.rail{width:46px;flex:none;border-radius:26px;background:rgba(10,33,73,.82);padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:15px;height:1560px;position:sticky;top:16px}
+.rail .lg{width:28px;height:28px;border-radius:10px;background:var(--acc2);display:grid;place-items:center}
+.rail i{width:16px;height:16px;border-radius:5px;border:1.6px solid rgba(255,255,255,.55);display:block}
+.rail i.on{background:var(--bright);border-color:var(--bright);border-radius:999px;width:22px;height:22px}
+.main{flex:1;min-width:0}
+.g{background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.75);border-radius:22px;backdrop-filter:blur(18px);box-shadow:0 10px 30px -18px rgba(10,33,73,.35);padding:18px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.top small{font-size:11px;color:var(--mut)}.top h1{font-size:19px;font-weight:500}
+.search{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.8);border-radius:999px;padding:9px 16px;font-size:12px;color:var(--mut);width:250px}
+.ic{width:34px;height:34px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.8);display:grid;place-items:center;font-size:13px}
+/* hero */
+.hero{border-radius:22px;padding:22px 26px;color:#fff;background:linear-gradient(105deg,#0a2149 0%,#0f4f5c 55%,#0d9488 100%);display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.pillw{display:inline-block;font-size:10.5px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 10px;margin-bottom:10px}
+.hero h2{font-size:17px;font-weight:600}.hero p{font-size:12px;opacity:.8;margin-top:3px}
+.hs{display:flex;gap:22px;margin:14px 0}.hs b{display:block;font-size:19px;font-weight:600}.hs span{font-size:10.5px;opacity:.75}
+.hs div+div{border-left:1px solid rgba(255,255,255,.25);padding-left:22px}
+.bw{display:inline-flex;background:#fff;color:var(--navy);font-size:12px;font-weight:600;border-radius:999px;padding:8px 14px;margin-right:8px}
+.bg2{display:inline-flex;background:rgba(255,255,255,.18);color:#fff;font-size:12px;font-weight:600;border-radius:999px;padding:8px 14px}
+.ring{position:relative;width:150px;height:150px}.ring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .c b{font-size:30px;font-weight:600;display:block;line-height:1}.ring .c span{font-size:10px;opacity:.8}
+.av{position:absolute;width:26px;height:26px;border-radius:999px;border:2px solid #fff;background:#cfe0d0;font-size:9px;display:grid;place-items:center;color:var(--navy);font-weight:700}
+.row{display:grid;gap:14px;margin-bottom:14px}
+.lab{font-size:11px;color:var(--mut)}.ttl{font-size:20px;font-weight:500;margin-top:2px}.ttl em{font-style:normal;color:var(--acc)}
+.big{font-size:44px;font-weight:500;letter-spacing:-.02em;margin-top:6px}
+.chip{font-size:10.5px;background:rgba(13,148,136,.14);color:var(--acc);border-radius:999px;padding:3px 9px;font-weight:600;vertical-align:middle;margin-left:8px}
+.bar{height:9px;border-radius:999px;background:rgba(10,33,73,.1);position:relative;margin:26px 0 16px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--bright))}
+.bar .t{position:absolute;top:-24px;font-size:10px;background:var(--dark);color:#fff;border-radius:6px;padding:2px 7px;transform:translateX(-50%)}
+.bar .m{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--dark)}
+.sub3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.s{background:rgba(255,255,255,.55);border-radius:14px;padding:10px 12px}.s span{font-size:10.5px;color:var(--mut)}.s b{display:block;font-size:17px;font-weight:600}.s small{font-size:10px;color:var(--mut)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}
+.d{background:rgba(255,255,255,.55);border-radius:11px;text-align:center;padding:6px 0;font-size:10px;color:var(--mut)}.d b{display:block;font-size:15px;color:var(--ink);font-weight:500}
+.d.on{background:var(--dark);color:#9fb0c8}.d.on b{color:#fff}
+.ev{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid rgba(10,33,73,.08);font-size:12px}
+.ev .e{width:26px;height:26px;border-radius:8px;background:rgba(13,148,136,.13);display:grid;place-items:center;color:var(--acc);font-size:11px}
+.ev small{display:block;font-size:10.5px;color:var(--mut)}.ev small.late{color:var(--red)}
+.ev .j{font-size:10.5px;background:#fff;border-radius:999px;padding:4px 10px;font-weight:600}
+.ck{width:18px;height:18px;border-radius:999px;border:1.6px solid rgba(10,33,73,.3)}
+.mini4{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:10px;color:var(--mut);margin-top:10px}
+.mini4 b{display:grid;place-items:center;width:30px;height:30px;border-radius:999px;border:2.5px solid rgba(13,148,136,.35);margin:0 auto 4px;font-size:10px;color:var(--ink)}
+.pills{display:flex;align-items:flex-end;justify-content:space-around;height:150px;margin-top:8px}
+.pl{text-align:center;font-size:10.5px;color:var(--mut)}.pl i{display:block;width:34px;border-radius:999px;margin:0 auto 8px;background:repeating-linear-gradient(135deg,rgba(10,33,73,.18) 0 2px,transparent 2px 6px);border:1px solid rgba(10,33,73,.15)}
+.pl.on i{background:linear-gradient(180deg,var(--bright),var(--acc));border:none}
+.tip{display:inline-block;font-size:10px;background:var(--dark);color:#fff;border-radius:8px;padding:3px 8px;margin-bottom:6px;line-height:1.3}
+.accb{background:linear-gradient(160deg,#0f766e,#0a4f5c);color:#fff;border:none}
+.accb .lab{color:rgba(255,255,255,.75)}
+.hb{display:grid;grid-template-columns:70px 1fr 20px;gap:8px;align-items:center;font-size:10.5px;margin-top:7px}.hb u{display:block;height:4px;border-radius:9px;background:rgba(255,255,255,.25);text-decoration:none}.hb u b{display:block;height:100%;border-radius:9px;background:#fff}
+.tm{display:grid;grid-template-columns:26px 1fr 110px 40px;gap:9px;align-items:center;padding:7px 0;font-size:12px}
+.tm .a{width:26px;height:26px;border-radius:999px;background:#fff;display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--navy)}
+.tm small{display:block;font-size:10px;color:var(--mut)}.tm u{display:block;height:5px;border-radius:9px;background:rgba(10,33,73,.1)}.tm u b{display:block;height:100%;border-radius:9px;background:var(--acc)}
+.pc{font-size:10px;border-radius:999px;padding:2px 7px;text-align:center;font-weight:600;background:rgba(13,148,136,.14);color:var(--acc)}.pc.w{background:rgba(217,119,6,.14);color:var(--amber)}.pc.b{background:rgba(220,38,38,.12);color:var(--red)}
+.darkc{background:var(--dark);color:#fff;border:none;display:flex;flex-direction:column}
+.dk{display:inline-block;font-size:10px;border-radius:999px;padding:3px 9px;background:rgba(255,255,255,.12);margin:0 5px 5px 0}.dk.a{background:var(--acc2)}
+.sp{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.st b{font-size:24px;font-weight:500;display:block;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:12px}td{padding:8px 4px;border-top:1px solid rgba(10,33,73,.08)}
+.fn{display:grid;grid-template-columns:54px 1fr 34px;gap:10px;align-items:center;font-size:11px;margin-top:9px}.fn b{font-size:13px}.fn small{display:block;font-size:9.5px;color:var(--mut)}.fn i{display:block;height:20px;border-radius:7px;margin:0 auto}
+h3{font-size:15px;font-weight:500}.hd{display:flex;justify-content:space-between;align-items:center}
+.rb{width:30px;height:30px;border-radius:999px;background:rgba(255,255,255,.7);display:grid;place-items:center;font-size:12px}
+.sec{font-size:22px;font-weight:500;margin:22px 0 2px}.secs{font-size:11px;color:var(--mut);margin-bottom:12px}
+</style></head><body><div class="shell">
+<div class="rail"><span class="lg"></span><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="main">
+ <div class="top"><div><small>Segunda, 30 de novembro</small><h1>Boa tarde, Vita Makers</h1></div>
+  <div style="display:flex;gap:8px;align-items:center"><span class="search">Buscar perfis, leads, páginas… <span style="margin-left:auto">⌘K</span></span><span class="ic">◔</span><span class="ic">⚙</span><span class="ic" style="background:var(--navy);color:#fff">VM</span></div></div>
+
+ <div class="hero"><div>
+   <span class="pillw">12 perfis conectados</span>
+   <h2>Boa tarde. Seus perfis estão em movimento</h2>
+   <p>5 avaliações esperam resposta e 3 posts saem hoje.</p>
+   <div class="hs"><div><b>12</b><span>perfis gerenciados</span></div><div><b>5</b><span>avaliações pendentes</span></div><div><b>4,7</b><span>nota média</span></div></div>
+   <span class="bw">Abrir perfis ↗</span><span class="bg2">+ Novo post</span></div>
+  <div class="ring"><svg viewBox="0 0 150 150" width="150" height="150"><circle cx="75" cy="75" r="56" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="7"/><circle cx="75" cy="75" r="56" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="352" stroke-dashoffset="84" transform="rotate(-90 75 75)"/></svg>
+   <div class="c"><div><b>76</b><span>saúde média</span></div></div>
+   <span class="av" style="left:62px;top:-8px">JL</span><span class="av" style="right:-6px;top:30px;background:#f3d9c0">EZ</span><span class="av" style="right:-2px;bottom:26px;background:#d9d2ef">HB</span><span class="av" style="left:62px;bottom:-8px;background:#cfe0ee">FT</span><span class="av" style="left:-6px;top:60px;background:#fde2c8">FS</span></div></div>
+
+ <div class="row" style="grid-template-columns:2fr 1fr">
+  <div>
+   <div class="g" style="margin-bottom:14px"><div class="hd"><div><div class="lab">Meta do portfólio · últimos 90 dias</div><div class="ttl">Deixe os perfis <em>mais fortes</em></div></div><span class="bg2" style="background:var(--dark)">+ Nova análise</span></div>
+    <div class="big">76<span style="font-size:20px;color:var(--mut)">/100</span><span class="chip">+9 em 90 dias</span></div>
+    <div class="bar"><i style="width:76%"></i><span class="t" style="left:80%">Meta 80</span><span class="m" style="left:80%"></span></div>
+    <div class="sub3"><div class="s"><span>Avaliações no mês</span><b>38</b><small>31 respondidas</small></div><div class="s"><span>Posts publicados</span><b>24</b><small>9 agendados</small></div><div class="s"><span>Posição média</span><b>6,2</b><small>no mapa, 4 perfis</small></div></div></div>
+   <div class="row" style="grid-template-columns:1.35fr 1fr;margin-bottom:0">
+    <div class="g"><div class="hd"><div><h3>Perfis por saúde</h3><div class="big" style="font-size:30px">12 <span style="font-size:13px;color:var(--mut)">perfis</span></div></div><span class="rb">↗</span></div>
+     <div class="pills"><div class="pl"><i style="height:38px"></i>Fraco · 1</div><div class="pl"><i style="height:56px"></i>Razoável · 3</div><div class="pl"><i style="height:74px"></i>Bom · 3</div><div class="pl on"><span class="tip">5 perfis<br>80+</span><i style="height:108px"></i>Ótimo · 5</div></div></div>
+    <div class="g accb"><div class="hd"><h3>Avaliações pendentes</h3><span class="rb" style="background:rgba(255,255,255,.18)">↗</span></div>
+     <div style="font-size:54px;font-weight:500;margin-top:14px;line-height:1">5 <span style="font-size:11px;opacity:.75">de 38<br></span></div><div class="lab" style="margin-bottom:26px">aguardando resposta</div>
+     <div class="hb"><span>5 estrelas</span><u><b style="width:40%"></b></u><span>2</span></div><div class="hb"><span>4 estrelas</span><u><b style="width:40%"></b></u><span>2</span></div><div class="hb"><span>1 a 3</span><u><b style="width:20%"></b></u><span>1</span></div></div></div>
+  </div>
+  <div class="g"><div class="hd"><div><h3 style="font-size:17px">Hoje</h3><div class="lab">Segunda, 30 de novembro</div></div><span class="rb">+</span></div>
+   <div class="days"><div class="d on">Seg<b>30</b></div><div class="d">Ter<b>1</b></div><div class="d">Qua<b>2</b></div><div class="d">Qui<b>3</b></div><div class="d">Sex<b>4</b></div><div class="d">Sáb<b>5</b></div><div class="d">Dom<b>6</b></div></div>
+   <div class="ev"><span class="e">▣</span><span>Post: Promoção de inverno<small>09:00 · Floricultura Sbo</small></span><span class="j">Ver</span></div>
+   <div class="ev"><span class="e">▣</span><span>Post: Novo cardápio<small>18:00 · Horse BBQ</small></span><span class="j">Ver</span></div>
+   <div class="ev"><span class="e">★</span><span>Responder avaliação de 2 estrelas<small class="late">há 2 dias · Espetinhos do Zan</small></span><span class="ck"></span></div>
+   <div class="ev"><span class="e">✉</span><span>Enviar relatório mensal<small class="late">atrasado 1 dia · Facilitoy</small></span><span class="ck"></span></div>
+   <div class="ev"><span class="e">⛨</span><span>Alteração revertida no perfil<small>Proteção · Janoski Lagos</small></span><span class="ck"></span></div>
+   <div class="ev"><span class="e">◎</span><span>Análise de ranking agendada<small>semanal · Horse BBQ</small></span><span class="ck"></span></div>
+   <div class="hd" style="margin-top:12px;font-size:11px"><b>Esta semana</b><span class="lab">4 de 13 feitos</span></div>
+   <div class="mini4"><div><b>9</b>Posts</div><div><b>5</b>Respostas</div><div><b>2</b>Relatórios</div><div><b>1</b>Alertas</div></div></div>
+ </div>
+
+ <div class="row" style="grid-template-columns:1.15fr 1.15fr 1fr">
+  <div class="g"><div class="hd"><div><h3>Saúde por perfil</h3><div class="lab">nota da última análise</div></div><span class="rb">+</span></div>
+   <div class="tm" style="margin-top:8px"><span class="a">JL</span><span>Janoski Lagos<small>analisado hoje</small></span><u><b style="width:92%"></b></u><span class="pc">92</span></div>
+   <div class="tm"><span class="a">FS</span><span>Floricultura Sbo<small>há 2 dias</small></span><u><b style="width:84%"></b></u><span class="pc">84</span></div>
+   <div class="tm"><span class="a">HB</span><span>Horse BBQ<small>há 3 dias</small></span><u><b style="width:78%"></b></u><span class="pc">78</span></div>
+   <div class="tm"><span class="a">FT</span><span>Facilitoy<small>há 5 dias</small></span><u><b style="width:66%;background:var(--amber)"></b></u><span class="pc w">66</span></div>
+   <div class="tm"><span class="a">EZ</span><span>Espetinhos do Zan<small>há 9 dias</small></span><u><b style="width:48%;background:var(--red)"></b></u><span class="pc b">48</span></div></div>
+  <div class="g"><div class="hd"><h3>Respostas de avaliações</h3><span class="j" style="font-size:10.5px;background:var(--dark);color:#fff;border-radius:999px;padding:4px 10px">Semana</span></div>
+   <div style="position:relative;height:120px;margin-top:14px"><svg viewBox="0 0 200 110" width="100%" height="120"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="rgba(10,33,73,.1)" stroke-width="22" stroke-linecap="round"/><path d="M20 100 A80 80 0 0 1 148 36" fill="none" stroke="#0f766e" stroke-width="22" stroke-linecap="round"/></svg>
+    <div style="position:absolute;left:0;right:0;bottom:0;text-align:center"><b style="font-size:24px;font-weight:500">31</b><span class="lab">/38</span><div class="lab">respondidas no mês</div></div></div>
+   <div class="sub3" style="grid-template-columns:1fr 1fr;margin-top:12px"><div class="s"><span>Automáticas (IA)</span><b>22</b></div><div class="s"><span>Pendentes</span><b>5</b></div></div></div>
+  <div class="g darkc"><div class="lab" style="color:#9fb0c8">↗ Melhor posição no mapa</div><div style="font-size:21px;font-weight:500;margin:8px 0 10px">Janoski Lagos</div>
+   <div><span class="dk a">2º geral</span><span class="dk">pesqueiro perto de mim</span><span class="dk">grade 7×7</span></div>
+   <div style="margin-top:8px;font-size:11px;color:#c3cad6">✓ Top 3 em 71% dos pontos<br>✓ Subiu 4 posições em 30 dias</div>
+   <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end"><div><b style="font-size:19px;font-weight:500">ARP 2,4</b><div class="lab" style="color:#9fb0c8">posição média · última análise</div></div><span class="rb" style="background:#fff;color:var(--navy)">✓</span></div></div>
+ </div>
+
+ <div class="row" style="grid-template-columns:1.4fr 1fr">
+  <div class="g"><div class="hd"><div><h3>Próximos posts</h3><div class="lab">agendados por data</div></div><span class="rb">↗</span></div>
+   <table style="margin-top:8px"><tr><td>Floricultura Sbo<br><span class="lab">Promoção de inverno</span></td><td><span class="j" style="font-size:10px;background:#fff;border-radius:99px;padding:3px 8px">hoje 09:00</span></td><td class="lab">Oferta</td></tr><tr><td>Horse BBQ<br><span class="lab">Novo cardápio</span></td><td><span class="j" style="font-size:10px;background:#fff;border-radius:99px;padding:3px 8px">hoje 18:00</span></td><td class="lab">Novidade</td></tr><tr><td>Janoski Lagos<br><span class="lab">Fim de semana em família</span></td><td><span class="j" style="font-size:10px;background:#fff;border-radius:99px;padding:3px 8px">em 2 dias</span></td><td class="lab">Evento</td></tr><tr><td>Facilitoy<br><span class="lab">Aluguel de brinquedos</span></td><td><span class="j" style="font-size:10px;background:#fff;border-radius:99px;padding:3px 8px">em 4 dias</span></td><td class="lab">Novidade</td></tr></table></div>
+  <div class="g"><div class="hd"><h3>Atividade recente</h3><span class="rb" style="background:var(--dark);color:#fff">◔</span></div>
+   <div class="ev" style="border-top:none;grid-template-columns:26px 1fr"><span class="e">★</span><span>IA respondeu Mariana R. em Floricultura Sbo<small>agora há pouco</small></span></div>
+   <div class="ev" style="grid-template-columns:26px 1fr"><span class="e">⛨</span><span>Proteção reverteu o telefone de Janoski Lagos<small>há 1 hora</small></span></div>
+   <div class="ev" style="grid-template-columns:26px 1fr"><span class="e">▣</span><span>Post publicado em Horse BBQ<small>há 3 horas</small></span></div>
+   <div class="ev" style="grid-template-columns:26px 1fr"><span class="e">◎</span><span>Ranking de Horse BBQ subiu para 5º geral<small>ontem</small></span></div></div>
+ </div>
+
+ <div class="sec">Visão geral</div><div class="secs">Últimos 30 dias · todos os perfis</div>
+ <div class="sp" style="margin-bottom:14px">
+  <div class="g st accb"><span class="lab">Visualizações</span><b>48,1 mil</b><span class="pillw" style="margin:6px 0 0">↑ 21% vs anterior</span><svg viewBox="0 0 120 30" width="100%" height="30"><path d="M0 22 C15 14 25 26 40 18 S62 8 78 16 100 20 120 6" fill="none" stroke="#fff" stroke-width="1.6"/></svg></div>
+  <div class="g st"><span class="lab">Ligações</span><b>1.284</b><span class="chip" style="margin:0">↑ 13%</span><svg viewBox="0 0 120 30" width="100%" height="30"><path d="M0 20 C18 24 28 12 44 16 S70 22 84 12 104 14 120 8" fill="none" stroke="#0f766e" stroke-width="1.6"/></svg></div>
+  <div class="g st"><span class="lab">Rotas pedidas</span><b>3.902</b><span class="chip" style="margin:0">↑ 8%</span><svg viewBox="0 0 120 30" width="100%" height="30"><path d="M0 18 C16 10 30 22 46 14 S72 18 88 10 106 16 120 12" fill="none" stroke="#0f766e" stroke-width="1.6"/></svg></div>
+  <div class="g st"><span class="lab">Cliques no site</span><b>2.117</b><span class="chip" style="margin:0">↑ 5%</span><svg viewBox="0 0 120 30" width="100%" height="30"><path d="M0 22 C20 18 34 20 50 12 S76 16 92 14 108 8 120 10" fill="none" stroke="#0f766e" stroke-width="1.6"/></svg></div>
+  <div class="g st"><span class="lab">Novas avaliações</span><b>38</b><span class="chip" style="margin:0">↑ 6</span><svg viewBox="0 0 120 30" width="100%" height="30"><path d="M0 24 C14 20 30 22 44 16 S70 10 86 14 104 6 120 8" fill="none" stroke="#0f766e" stroke-width="1.6"/></svg></div>
+ </div>
+ <div class="row" style="grid-template-columns:2fr 1fr">
+  <div class="g"><div class="hd"><div><h3>Visualizações por dia</h3><div class="lab">Busca e Maps somados</div></div><span class="lab">— este mês &nbsp; ┄ mês anterior</span></div>
+   <div class="big" style="font-size:30px">48.120 <span class="chip">+21%</span></div>
+   <svg viewBox="0 0 600 170" width="100%" height="170" style="margin-top:6px"><g stroke="rgba(10,33,73,.08)"><line x1="0" y1="30" x2="600" y2="30"/><line x1="0" y1="80" x2="600" y2="80"/><line x1="0" y1="130" x2="600" y2="130"/></g><path d="M0 120 C40 108 70 124 110 96 S180 60 220 86 290 116 330 78 400 70 440 92 510 100 540 62 580 50 600 40 L600 170 L0 170Z" fill="rgba(13,148,136,.13)"/><path d="M0 120 C40 108 70 124 110 96 S180 60 220 86 290 116 330 78 400 70 440 92 510 100 540 62 580 50 600 40" fill="none" stroke="#0f766e" stroke-width="2"/><path d="M0 130 C60 124 120 118 200 112 S380 104 600 92" fill="none" stroke="rgba(10,33,73,.4)" stroke-width="1.2" stroke-dasharray="4 4"/><circle cx="600" cy="40" r="4" fill="#0f766e"/></svg></div>
+  <div class="g"><div class="hd"><div><h3>Jornada no Google</h3><div class="lab">do perfil visto até a ação</div></div><span class="chip">12% viram ação</span></div>
+   <div class="fn" style="margin-top:14px"><span><b>48,1 mil</b><small>Viram o perfil</small></span><i style="width:100%;background:#a7e3db"></i><span class="lab">início</span></div>
+   <div class="fn"><span><b>3.902</b><small>Pediram rota</small></span><i style="width:70%;background:#4fc4b6"></i><span class="lab">8%</span></div>
+   <div class="fn"><span><b>2.117</b><small>Foram ao site</small></span><i style="width:52%;background:#17a394"></i><span class="lab">4%</span></div>
+   <div class="fn"><span><b>1.284</b><small>Ligaram</small></span><i style="width:38%;background:#0f766e"></i><span class="lab">3%</span></div>
+   <div class="sub3" style="margin-top:16px"><div class="s"><span>Créditos</span><b>420</b></div><div class="s"><span>Análises</span><b>14</b></div><div class="s"><span>Leads</span><b>62</b></div></div></div>
+ </div>
+</div></div></body></html>
