@@ -7,6 +7,11 @@ import { getAccess } from "@/lib/access";
 import GeotagTool from "@/components/GeotagTool";
 import CtaSection from "@/components/CtaSection";
 import Faq from "@/components/Faq";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
+import { ProfileChip } from "@/components/v2/ShellV2";
+import { PageHead } from "@/components/v2/ui";
+import { GeotagBenefitsV2, GeotagGuideV2 } from "@/components/v2/GeotagExtrasV2";
 
 export const metadata: Metadata = {
   title: "Geotag de Fotos — GMN Profile",
@@ -23,6 +28,20 @@ export default async function GeotagPage() {
 
   const access = await getAccess(supabase, user.id, user.email, { meta: user.user_metadata });
   if (!access.allowed) redirect("/assinar");
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <PageHead
+          title="Geotag de fotos"
+          titleExtra={<ProfileChip />}
+          sub="Prepare suas fotos nas specs ideais do Google, com título, descrição, palavras-chave e localização. Tudo no seu navegador: as imagens nunca saem do seu dispositivo."
+        />
+        <GeotagTool v2 v2Aside={<GeotagBenefitsV2 items={realBenefits} />} />
+        <GeotagGuideV2 tips={photoTips} steps={steps} faq={faq} />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

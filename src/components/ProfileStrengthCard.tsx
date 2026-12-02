@@ -35,7 +35,7 @@ function faixa(score: number) {
   return score >= 75 ? "Bom" : score >= 50 ? "Razoável" : "Fraco";
 }
 
-export default function ProfileStrengthCard({ location, title: activeTitle = "" }: { location: string; title?: string }) {
+export default function ProfileStrengthCard({ location, title: activeTitle = "", v2 = false }: { location: string; title?: string; v2?: boolean }) {
   const [data, setData] = useState<Strength | null>(null);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
@@ -88,6 +88,22 @@ export default function ProfileStrengthCard({ location, title: activeTitle = "" 
       setAnalyzing(false);
     }
   }, [location]);
+
+  // Visual novo (v2): mesmo estado e ações, só muda o que é desenhado.
+  if (v2) {
+    return (
+      <StrengthV2
+        data={data}
+        loading={loading}
+        analyzing={analyzing}
+        error={error}
+        open={open}
+        onToggle={() => setOpen((v) => !v)}
+        onAnalyze={analisar}
+        name={(data?.title || activeTitle || "").trim()}
+      />
+    );
+  }
 
   if (loading) {
     return (
@@ -303,6 +319,138 @@ function EmptyRing() {
         <circle cx="64" cy="64" r={r} fill="none" stroke="var(--surface-2, #eef1f4)" strokeWidth={sw} strokeDasharray="6 8" />
       </svg>
       <span className="absolute text-2xl">📊</span>
+    </div>
+  );
+}
+
+/* ============================ Visual novo (v2) ============================ */
+
+function StrengthV2({
+  data,
+  loading,
+  analyzing,
+  error,
+  open,
+  onToggle,
+  onAnalyze,
+  name,
+}: {
+  data: Strength | null;
+  loading: boolean;
+  analyzing: boolean;
+  error: string;
+  open: boolean;
+  onToggle: () => void;
+  onAnalyze: () => void;
+  name: string;
+}) {
+  const score = data?.score ?? null;
+  const v = score === null ? 0 : Math.max(0, Math.min(100, score));
+  const C = 302;
+  const stroke = score === null ? "var(--track)" : v >= 75 ? "url(#psc-v2-g)" : v >= 50 ? "#d97706" : "#e11d48";
+  const melhorar = (data?.items ?? [])
+    .filter((it) => it.status !== "bom")
+    .sort((a, b) => (a.status === "fraco" ? -1 : 1) - (b.status === "fraco" ? -1 : 1));
+  const linkBtn = { cursor: "pointer", fontSize: 11.5, padding: "6px 12px" } as const;
+
+  return (
+    <div className="g" style={{ display: "flex", flexDirection: "column" }}>
+      <div className="hd">
+        <div style={{ minWidth: 0 }}>
+          <h3>Força do perfil</h3>
+          <div className="lab" style={{ fontSize: 10.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {name || "Perfil selecionado"}
+            {data?.verified ? " · verificado" : ""}
+          </div>
+        </div>
+        <Link href="/auditoria" className="rb ic" style={{ width: 32, height: 32 }} title="Ver análise completa" aria-label="Ver análise completa">
+          <svg viewBox="0 0 24 24" style={{ width: 13, height: 13 }}><path d="M7 17L17 7M9 7h8v8" /></svg>
+        </Link>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 12 }}>
+        <div style={{ position: "relative", width: 112, flex: "none" }}>
+          <svg viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="psc-v2-g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#0b5d57" />
+                <stop offset="100%" stopColor="#14a394" />
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="none" stroke="var(--track)" strokeWidth="10" strokeDasharray={score === null && !loading ? "5 7" : undefined} />
+            {score !== null && (
+              <circle cx="60" cy="60" r="48" fill="none" stroke={stroke} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - v / 100)} transform="rotate(-90 60 60)" style={{ transition: "stroke-dashoffset .6s" }} />
+            )}
+          </svg>
+          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", textAlign: "center" }}>
+            <div>
+              <b style={{ fontSize: 28, fontWeight: 400 }}>{loading ? "…" : score === null ? "—" : v}</b>
+              <div className="lab" style={{ fontSize: 9.5 }}>de 100</div>
+            </div>
+          </div>
+        </div>
+        <div style={{ flex: 1, fontSize: 12, minWidth: 0 }}>
+          {score === null && !loading ? (
+            <p className="lab" style={{ fontSize: 12, lineHeight: 1.5 }}>
+              Este perfil ainda não tem análise. Rode a Análise Completa para ver a nota e o que falta para chegar a 100.
+            </p>
+          ) : (
+            <>
+              <div className="tg" style={{ border: 0, padding: "5px 0", fontSize: 12 }}>
+                <span>Itens em dia</span>
+                <span className="cp">{loading ? "…" : data?.bom ?? 0}</span>
+              </div>
+              <div className="tg" style={{ padding: "5px 0", fontSize: 12 }}>
+                <span>Para melhorar</span>
+                <span className="cp w">{loading ? "…" : data?.razoavel ?? 0}</span>
+              </div>
+              <div className="tg" style={{ padding: "5px 0", fontSize: 12 }}>
+                <span>Críticos</span>
+                <span className="cp b">{loading ? "…" : data?.fraco ?? 0}</span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {!loading && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 12 }}>
+          {score !== null && melhorar.length > 0 && (
+            <span className="dd" style={linkBtn} onClick={onToggle} role="button">
+              {open ? "Ocultar" : "Como melhorar"}
+            </span>
+          )}
+          <button className="bd" style={{ fontSize: 11.5, padding: "6px 12px", opacity: analyzing ? 0.6 : 1 }} onClick={onAnalyze} disabled={analyzing}>
+            {analyzing ? (score === null ? "Analisando…" : "Atualizando…") : score === null ? "Analisar agora" : "Atualizar"}
+          </button>
+          {data?.analyzed_at && (
+            <span className="lab" style={{ fontSize: 10.5 }}>
+              Última análise: {new Date(data.analyzed_at).toLocaleDateString("pt-BR")}
+            </span>
+          )}
+        </div>
+      )}
+      {!loading && score !== null && melhorar.length === 0 && (
+        <p className="lab" style={{ fontSize: 11, marginTop: 8 }}>Perfil completo. Mantenha fotos, postagens e avaliações em dia.</p>
+      )}
+      {error && <p style={{ fontSize: 11, color: "#e11d48", marginTop: 8 }}>{error}</p>}
+
+      {open && melhorar.length > 0 && (
+        <div className="scr" style={{ maxHeight: 260, marginTop: 10 }}>
+          {melhorar.map((it) => (
+            <div key={it.id} className="tk" style={{ gridTemplateColumns: "28px 1fr", alignItems: "start" }}>
+              <span className="te" style={it.status === "fraco" ? { background: "rgba(225,29,72,.12)", color: "#e11d48" } : { background: "rgba(217,119,6,.16)", color: "#b45309" }}>
+                {it.status === "fraco" ? "×" : "!"}
+              </span>
+              <span>
+                {it.label}
+                {it.detail && <small>{it.detail}</small>}
+                <small style={{ color: "var(--acc)" }}>{it.tip}</small>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

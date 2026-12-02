@@ -1,0 +1,44 @@
+/* Avaliações, Cards e Agendamentos (visual v2) — complementos locais. */
+.v2 .xin{display:block;width:100%;font:inherit;font-size:13px;outline:0;resize:vertical;line-height:1.5}
+.v2 .xin::placeholder,.v2 .xinp::placeholder{color:var(--mut);opacity:.8}
+.v2 .xin:focus,.v2 .xinp:focus{border-color:var(--acc2)}
+.v2 select.xin,.v2 select.xinp{appearance:none;-webkit-appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.500L6 8l3.5-3.5' fill='none' stroke='%238a96a3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:11px;padding-right:30px}
+.v2 select.xin option,.v2 select.xinp option{color:#141b26;background:#fff}
+.v2 .xinp{display:block;width:100%;font:inherit;font-size:12px;outline:0;resize:vertical;line-height:1.5;color:var(--ink)}
+.v2 .xbtn{cursor:pointer;font-family:inherit;text-decoration:none;white-space:nowrap}
+.v2 .xbtn[disabled],.v2 .xbtn.dis{opacity:.55;cursor:default;pointer-events:none}
+.v2 .xdash{display:block;width:100%;margin-top:8px;border:1.4px dashed var(--mut);background:none;border-radius:14px;text-align:center;font:inherit;font-size:12px;color:var(--mut);padding:14px;cursor:pointer}
+.v2 .xnote{font-size:12px;line-height:1.5;border-radius:12px;padding:9px 12px;background:rgba(22,163,74,.14);color:#15803d}
+.v2 .xnote.b{background:rgba(225,29,72,.12);color:#be123c}
+.v2 .xnote.w{background:rgba(217,119,6,.16);color:#b45309}
+.v2.dk .xnote{color:#4ade80}
+.v2.dk .xnote.b{color:#fb7185}
+.v2.dk .xnote.w{color:#fbbf24}
+.v2 .dkc .tg .sw.off,.v2 .darkc .sw.off{background:rgba(255,255,255,.22)}
+/* calendário */
+.v2 .cal div.xo{opacity:.55}
+.v2 .cal div.xd{cursor:pointer}
+.v2 .cal u{cursor:pointer}
+.v2 .cal u.e{background:rgba(225,29,72,.16);color:#be123c}
+.v2.dk .cal u.e{color:#fb7185}
+.v2 .cal u.sel{outline:2px solid var(--acc2)}
+.v2 .cal.wk div{min-height:230px}
+.v2 .cal.wk div.h{min-height:0}
+.v2 .cal div.xm{min-height:0;background:none;padding:2px 0 0;font-size:9.5px;cursor:pointer}
+.v2 .xrow{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.v2 .xrow:first-child{border-top:0}
+/* componentes antigos reaproveitados dentro do vidro */
+.v2 .xdtp>div>button{background:var(--sub);border:1px solid rgba(255,255,255,.5);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--ink);margin-top:5px}
+.v2 .xdtp>div>div.absolute{background:var(--pop);color:var(--ink);border-color:var(--line);right:0;bottom:calc(100% + 4px);margin-top:0}
+.v2 .xdtp>div>div.absolute input,.v2 .xdtp>div>div.absolute button{color:inherit}
+.v2 .xdtp>div>div.absolute button.bg-brand{color:#fff}
+.v2 .xgal>div{border:0;background:none;padding:0;border-radius:0}
+.v2.dk .xgal,.v2.dk .xgal .text-muted{color:var(--ink)}
+.v2.dk .xgal .bg-surface-2{background:var(--sub);border-color:var(--line)}
+@media print{.v2 .bgx,.v2 .rail,.v2 .top{display:none!important}}
+.v2 .xcal{grid-template-columns:repeat(7,minmax(0,1fr))}
+.v2 .xcal div{min-width:0}
+.v2 .xgal h2{font-size:15px;font-weight:500;margin-bottom:2px}
+.v2 .xgal p,.v2 .xgal span,.v2 .xgal button{font-size:12.5px}
+.v2 .xgal p.text-xl{font-size:17px;font-weight:500}
+.v2 .xgal button{border-radius:99px;background:var(--acc)}

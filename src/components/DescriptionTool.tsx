@@ -5,7 +5,7 @@ import { useActiveProfile, initActiveProfile } from "@/lib/profileStore";
 
 type LocationOption = { location_name: string; title: string | null };
 
-export default function DescriptionTool({ locations }: { locations: LocationOption[] }) {
+export default function DescriptionTool({ locations, v2 = false }: { locations: LocationOption[]; v2?: boolean }) {
   const active = useActiveProfile();
   const selected = active ?? locations[0]?.location_name ?? "";
   const selectedTitle = locations.find((l) => l.location_name === selected)?.title ?? "perfil";
@@ -95,6 +95,102 @@ export default function DescriptionTool({ locations }: { locations: LocationOpti
     } finally {
       setBusy("");
     }
+  }
+
+  if (v2) {
+    const comp = (c: string | null) => (c === "LOW" ? "baixa" : c === "MEDIUM" ? "média" : c === "HIGH" ? "alta" : "");
+    const dis = busy !== "";
+    const field = { width: "100%", display: "block", outline: "none", resize: "vertical", fontFamily: "inherit" } as const;
+    return (
+      <div className="g" id="descricao-ia" style={{ marginBottom: 14, scrollMarginTop: 16 }}>
+        <div className="hd">
+          <div>
+            <h3>Descrição do perfil com IA</h3>
+            <div className="lab" style={{ fontSize: 10.5 }}>
+              A IA sugere o que seus clientes pesquisam; o Google mostra quantas buscas por mês. Você revisa e publica direto no perfil.
+            </div>
+          </div>
+          <span className="au">{selectedTitle}</span>
+        </div>
+        <div className="row c2" style={{ margin: "10px 0 0" }}>
+          <div>
+            <label className="fd" style={{ marginTop: 0 }} htmlFor="desc-extra">Informações extras do negócio (opcional)</label>
+            <textarea
+              id="desc-extra"
+              className="in"
+              value={extra}
+              onChange={(e) => setExtra(e.target.value)}
+              rows={2}
+              placeholder="Diferenciais, serviços, bairros atendidos…"
+              style={field}
+            />
+            <div className="hd" style={{ marginTop: 12, gap: 8 }}>
+              <span className="fd" style={{ margin: 0 }}>Palavras-chave com volume de busca</span>
+              <button type="button" className="btn l" onClick={research} disabled={kwBusy || dis} style={{ padding: "6px 12px", fontSize: 11, cursor: "pointer", opacity: kwBusy || dis ? 0.6 : 1 }}>
+                {kwBusy ? "Pesquisando…" : kws.length ? "Pesquisar de novo" : "Pesquisar palavras-chave"}
+              </button>
+            </div>
+            {kws.length === 0 && !kwBusy && (
+              <p className="lab" style={{ fontSize: 11.5, marginTop: 10, lineHeight: 1.5 }}>
+                Pesquise para ver os termos que os clientes deste perfil buscam e marque os que devem entrar na descrição.
+              </p>
+            )}
+            {kws.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                {kws.map((k) => {
+                  const on = picked.has(k.keyword);
+                  const c = comp(k.competition);
+                  return (
+                    <div key={k.keyword} className="tg" style={{ fontSize: 12.5, cursor: "pointer", gap: 10 }} onClick={() => togglePick(k.keyword)} role="checkbox" aria-checked={on} tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePick(k.keyword); } }}>
+                      <span>{k.keyword}</span>
+                      <span style={{ display: "flex", gap: 10, alignItems: "center", flex: "none" }}>
+                        {hasVolumes && (
+                          <span className="lab">
+                            {(k.volume ?? 0).toLocaleString("pt-BR")} buscas/mês{c ? ` · concorrência ${c}` : ""}
+                          </span>
+                        )}
+                        <span className={`ck${on ? " dn" : ""}`} />
+                      </span>
+                    </div>
+                  );
+                })}
+                <div className="lab" style={{ fontSize: 10.5, marginTop: 8 }}>
+                  {picked.size} {picked.size === 1 ? "selecionada: entra" : "selecionadas: entram"} na próxima geração.
+                  {!hasVolumes ? " O volume de buscas não está disponível agora." : ""}
+                </div>
+              </div>
+            )}
+          </div>
+          <div>
+            <label className="fd" style={{ marginTop: 0 }} htmlFor="desc-text">Descrição gerada (você pode editar antes de publicar)</label>
+            <textarea
+              id="desc-text"
+              className="in"
+              value={text}
+              onChange={(e) => setText(e.target.value.slice(0, 750))}
+              placeholder="A descrição gerada aparece aqui."
+              style={{ ...field, minHeight: 150, lineHeight: 1.55 }}
+            />
+            <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <button type="button" className="btn" onClick={() => generate("new")} disabled={dis} style={{ cursor: "pointer", opacity: dis ? 0.6 : 1 }}>
+                {busy === "new" ? "Gerando…" : "Sugerir nova"}
+              </button>
+              <button type="button" className="btn l" onClick={() => generate("improve")} disabled={dis} style={{ cursor: "pointer", opacity: dis ? 0.6 : 1 }}>
+                {busy === "improve" ? "Melhorando…" : "Melhorar a atual"}
+              </button>
+              {text.trim() && (
+                <button type="button" className="btn a" onClick={publish} disabled={dis} style={{ cursor: "pointer", opacity: dis ? 0.6 : 1 }}>
+                  {busy === "save" ? "Publicando…" : "Salvar e publicar no Google"}
+                </button>
+              )}
+              <span className="lab" style={{ marginLeft: "auto", fontSize: 10.5 }}>{text.length} de 750 caracteres</span>
+            </div>
+            {msg && <p style={{ fontSize: 12, marginTop: 10, color: msg.type === "ok" ? "var(--acc)" : "#e11d48" }}>{msg.text}</p>}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

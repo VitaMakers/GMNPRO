@@ -31,7 +31,7 @@ const toneClass: Record<string, string> = {
 };
 
 /** Painel admin: afiliados (resumo) + indicações (detalhe com dias de teste). */
-export default async function AdminAffiliates() {
+export default async function AdminAffiliates({ v2 = false }: { v2?: boolean } = {}) {
   const admin = createAdminClient();
   const { data: affs } = await admin
     .from("affiliates")
@@ -117,6 +117,26 @@ export default async function AdminAffiliates() {
     }),
   );
 
+  if (v2) {
+    return (
+      <AdminAffiliatesV2View
+        pct={Math.round(COMMISSION_PCT * 100)}
+        resumo={resumo}
+        refs={refs.map((r) => {
+          const sit = situacao(r.status === "paid", subByUser.get(r.referred_user_id));
+          return {
+            email: emailByUser.get(r.referred_user_id) ?? "—",
+            affiliateEmail: affEmail.get(r.affiliate_user_id) ?? "—",
+            label: sit.label,
+            tone: sit.tone,
+            created_at: r.created_at,
+            commission: commByReferred.get(r.referred_user_id) ?? 0,
+          };
+        })}
+      />
+    );
+  }
+
   return (
     <section>
       <h2 className="mb-1 mt-8 text-base font-semibold">Afiliados{resumo.length > 0 ? ` (${resumo.length})` : ""}</h2>
@@ -201,4 +221,86 @@ export default async function AdminAffiliates() {
       )}
     </section>
   );
+}
+
+const V2_TAG: Record<string, string> = { green: "tag", amber: "tag w", red: "tag b", muted: "tag n" };
+
+/** Afiliados no visual novo (v2) — só apresentação; os dados vêm de `AdminAffiliates`. */
+export function AdminAffiliatesV2View({
+  pct,
+  resumo,
+  refs,
+}: {
+  pct: number;
+  resumo: { code: string; email: string; clicks: number; unique: number; signups: number; paid: number; commission: number }[];
+  refs: { email: string; affiliateEmail: string; label: string; tone: "green" | "amber" | "red" | "muted"; created_at: string; commission: number }[];
+}) {
+  return (
+      <>
+        <div className="g" style={{ marginTop: 14 }}>
+          <h3>Afiliados{resumo.length > 0 ? ` · ${resumo.length}` : ""}</h3>
+          <div className="lab" style={{ fontSize: 10.5 }}>
+            Comissão recorrente de {pct}% sobre cada mensalidade paga do indicado (enquanto ele for cliente).
+            Para transformar uma conta em afiliado, use o botão “Afiliado” na tabela de contas acima.
+          </div>
+          {resumo.length === 0 ? (
+            <p className="lab" style={{ fontSize: 12, textAlign: "center", padding: "22px 0 8px" }}>
+              Nenhum afiliado ainda. Clique em “Afiliado” na conta desejada para gerar o link.
+            </p>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ marginTop: 6, minWidth: 560 }}>
+                <thead>
+                  <tr><th>Afiliado</th><th>Código</th><th>Visitas</th><th>Pessoas</th><th>Cadastros</th><th>Pagantes</th><th>Comissão</th></tr>
+                </thead>
+                <tbody>
+                  {resumo.map((r) => (
+                    <tr key={r.code}>
+                      <td><b>{r.email}</b></td>
+                      <td><code style={{ fontSize: 11 }}>{r.code}</code></td>
+                      <td>{r.clicks}</td>
+                      <td>{r.unique}</td>
+                      <td>{r.signups}</td>
+                      <td>{r.paid}</td>
+                      <td><b style={{ color: "var(--acc)" }}>{brl(r.commission)}</b></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {resumo.length > 0 && (
+          <div className="g" style={{ marginTop: 14 }}>
+            <h3>Indicações</h3>
+            <div className="lab" style={{ fontSize: 10.5 }}>Situação de cada pessoa indicada e quantos dias de teste ainda tem</div>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ marginTop: 6, minWidth: 640 }}>
+                <thead>
+                  <tr><th>Indicado</th><th>Afiliado</th><th>Situação / teste</th><th>Entrou em</th><th>Comissão</th></tr>
+                </thead>
+                <tbody>
+                  {refs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: "center", padding: "24px 4px", color: "var(--mut)" }}>Ainda não há indicações.</td>
+                    </tr>
+                  ) : (
+                    refs.map((r, i) => (
+                      <tr key={i}>
+                        <td><b>{r.email}</b></td>
+                        <td style={{ color: "var(--mut)" }}>{r.affiliateEmail}</td>
+                        <td><span className={V2_TAG[r.tone]}>{r.label.replace(" ✓", "")}</span></td>
+                        <td>{new Date(r.created_at).toLocaleDateString("pt-BR")}</td>
+                        <td>{r.commission > 0 ? <b style={{ color: "var(--acc)" }}>{brl(r.commission)}</b> : "—"}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </>
+    );
 }

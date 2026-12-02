@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
-import LocaisTool from "@/components/LocaisTool";
+import LocaisTool, { type LocalExtra } from "@/components/LocaisTool";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Gestão de Locais — GMN Profile" };
 
@@ -34,6 +36,47 @@ export default async function LocaisPage() {
     creditCap: (l as { credit_cap?: number | null }).credit_cap ?? null,
     snap: byLoc.get(l.location_name) ?? null,
   }));
+
+  if (isUiV2(access)) {
+    // Dados extras do painel novo. Cada fonte é opcional: se a tabela/coluna não existir, a coluna fica vazia.
+    const monthStart = new Date();
+    monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+    const [subs, shares, prot, hist, runs] = await Promise.all([
+      supabase.from("report_subscriptions").select("location_name, email, frequency, last_sent_at"),
+      supabase.from("shared_reports").select("location_name, created_at").order("created_at", { ascending: false }).limit(1000),
+      supabase.from("profile_protection").select("location_name, enabled"),
+      supabase.from("score_history").select("location_name, score, analyzed_at").order("analyzed_at", { ascending: false }).limit(2000),
+      supabase.from("ranking_runs").select("location_name, credits_used").gte("created_at", monthStart.toISOString()),
+    ]);
+    const extras: Record<string, LocalExtra> = {};
+    const at = (loc: string) => (extras[loc] ??= {});
+    for (const r of rows) at(r.location_name).protection = prot.error ? null : false;
+    for (const s of (subs.data ?? []) as { location_name: string; email: string | null; frequency: string | null; last_sent_at: string | null }[]) {
+      const e = at(s.location_name);
+      e.email = s.email; e.frequency = s.frequency ?? "monthly"; e.lastSentAt = s.last_sent_at;
+    }
+    for (const s of (shares.data ?? []) as { location_name: string; created_at: string }[]) {
+      const e = at(s.location_name);
+      if (!e.lastLinkAt) e.lastLinkAt = s.created_at; // já vem do mais recente para o mais antigo
+    }
+    for (const p of (prot.data ?? []) as { location_name: string; enabled: boolean | null }[]) at(p.location_name).protection = !!p.enabled;
+    // Nota anterior: a 2ª linha mais recente do histórico de cada perfil.
+    const seen = new Map<string, number>();
+    for (const h of (hist.data ?? []) as { location_name: string; score: number }[]) {
+      const n = (seen.get(h.location_name) ?? 0) + 1;
+      seen.set(h.location_name, n);
+      if (n === 2) at(h.location_name).prevScore = h.score;
+    }
+    for (const r of (runs.data ?? []) as { location_name: string; credits_used: number | null }[]) {
+      const e = at(r.location_name);
+      e.creditsUsed = (e.creditsUsed ?? 0) + (r.credits_used ?? 0);
+    }
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <LocaisTool rows={rows} branding={branding ?? null} v2 extras={extras} />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

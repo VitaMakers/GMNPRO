@@ -1,0 +1,32 @@
+/* Geotag de fotos — visual novo. Tudo prefixado por .v2 */
+.v2 .gt button{cursor:pointer;font-family:inherit}
+.v2 .gt button:disabled{opacity:.5;cursor:not-allowed}
+.v2 .gt .gt-f{display:block;width:100%;font-family:inherit;outline:none}
+.v2 .gt .gt-f:focus{border-color:var(--acc2)}
+.v2 .gt .gt-f::placeholder{color:var(--mut);opacity:.75}
+.v2 .gt select.gt-f{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%237b8794' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px}
+.v2 .gt select.gt-f option{color:#0f172a;background:#fff}
+.v2 .gt .gt-res{display:block;width:100%;text-align:left;margin-top:8px}
+.v2 .gt .gt-drop{border:1.5px dashed var(--mut);border-radius:16px;padding:24px;text-align:center;margin-top:10px;cursor:pointer;transition:background-color .2s,border-color .2s}
+.v2 .gt .gt-drop.on,.v2 .gt .gt-drop:hover{border-color:var(--acc2);background:rgba(20,163,148,.08)}
+.v2 .gt .gt-note{font-size:12px;line-height:1.5;border-radius:12px;padding:9px 12px}
+.v2 .gt .gt-note.ok{background:rgba(22,163,74,.14);color:var(--acc)}
+.v2 .gt .gt-note.w{background:rgba(217,119,6,.16);color:#b45309}
+.v2 .gt .gt-note.b{background:rgba(225,29,72,.12);color:#be123c}
+.v2.dk .gt .gt-note.w{color:#fbbf24}
+.v2.dk .gt .gt-note.b{color:#fda4af}
+.v2 .gt .gt-img{position:relative;border-radius:12px;overflow:hidden;background:rgba(10,20,30,.82)}
+.v2 .gt .gt-img img{display:block;width:100%;max-height:260px;object-fit:contain;margin:0 auto}
+.v2 .gt .gt-mini{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;padding:12px}
+.v2 .gt .gt-mini img{width:110px;height:74px;border-radius:10px;object-fit:cover;display:block}
+.v2 .gt .gt-file{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--acc);word-break:break-all}
+.v2 .gt .gt-link{background:none;border:0;padding:0;font-size:11px;flex:none}
+.v2 .gt .gt-link:hover{text-decoration:underline}
+.v2 .gt .gt-b{flex:1;justify-content:center}
+/* seletor de data antigo, com a cara do visual novo */
+.v2 .gt .gt-dt>button{background:var(--track);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:13px;color:var(--ink)}
+.v2 .gt .gt-dt>div{background:var(--pop);border-color:var(--line);color:var(--ink)}
+.v2 .gt .gt-dt>div input{background:var(--track);border-color:var(--line);color:var(--ink)}
+.v2 .gt .gt-dt>div{top:auto;bottom:100%;margin:0 0 4px}
+.v2 .gt .btn span{color:inherit;font-size:inherit}
+.v2 .gt .gt-dt>button span{font-size:13px}

@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
-import AvaliacoesDashboard from "@/components/AvaliacoesDashboard";
+import AvaliacoesDashboard, { AvaliacoesEmptyV2 } from "@/components/AvaliacoesDashboard";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Avaliações — GMN Profile" };
 
@@ -22,6 +24,14 @@ export default async function AvaliacoesPage() {
   if (!access.allowed) redirect("/assinar");
   const connected = !!connRes.data?.access_token;
   const locations = (locsRes.data as { location_name: string; title: string | null }[]) ?? [];
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        {!connected || locations.length === 0 ? <AvaliacoesEmptyV2 /> : <AvaliacoesDashboard locations={locations} v2 />}
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

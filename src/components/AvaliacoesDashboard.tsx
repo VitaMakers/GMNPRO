@@ -1,7 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useActiveProfile, initActiveProfile } from "@/lib/profileStore";
+import Link from "next/link";
+import CardsTool from "@/components/CardsTool";
+import { ProfileChip } from "@/components/v2/ShellV2";
+import { PageHead, Seg, initialsOf, num } from "@/components/v2/ui";
+import "@/components/v2/avag.css";
 
 type LocationOption = { location_name: string; title: string | null };
 type AiProvider = "claude" | "openai" | "gemini" | "groq";
@@ -52,7 +57,21 @@ const EMPTY_EXAMPLES: Example[] = [
   { review: "", reply: "" },
 ];
 
-export default function AvaliacoesDashboard({ locations }: { locations: LocationOption[] }) {
+interface Dist {
+  total: number;
+  average: number;
+  counts: { stars: number; count: number }[];
+  unanswered: number;
+}
+
+const PROVIDERS: { value: AiProvider; label: string; short: string }[] = [
+  { value: "groq", label: "Groq / Llama, grátis (recomendado)", short: "Groq / Llama, grátis" },
+  { value: "gemini", label: "Gemini (Google), grátis", short: "Gemini (Google), grátis" },
+  { value: "claude", label: "Claude (Anthropic)", short: "Claude (Anthropic)" },
+  { value: "openai", label: "ChatGPT (OpenAI)", short: "ChatGPT (OpenAI)" },
+];
+
+export default function AvaliacoesDashboard({ locations, v2 }: { locations: LocationOption[]; v2?: boolean }) {
   const active = useActiveProfile();
   const selected = active ?? locations[0]?.location_name ?? "";
   const selectedTitle =
@@ -215,6 +234,493 @@ export default function AvaliacoesDashboard({ locations }: { locations: Location
 
   const pending = reviews?.filter((r) => !r.replied) ?? [];
   const answered = reviews?.filter((r) => r.replied) ?? [];
+
+
+  // ───────────── Visual novo (v2) ─────────────
+  const [tab, setTab] = useState<"A" | "B">("A");
+  const [box, setBox] = useState<"p" | "r">("p");
+  const [iaOpen, setIaOpen] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [openEx, setOpenEx] = useState<boolean[]>([false, false, false]);
+  const [dist, setDist] = useState<Dist | null>(null);
+  const [bulk, setBulk] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
+
+  // No v2 a caixa já abre carregada (mesmas rotas do botão "Carregar avaliações").
+  useEffect(() => {
+    if (!v2 || !selected) return;
+    let cancelled = false;
+    setDist(null);
+    setDirty(false);
+    setSettingsMsg("");
+    setOpenEx([false, false, false]);
+    setLoadingReviews(true);
+    setReviewsError("");
+    fetch(`/api/google/reviews?location=${encodeURIComponent(selected)}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Falha ao carregar avaliações.");
+        if (!cancelled) setReviews(Array.isArray(data.reviews) ? (data.reviews as Review[]) : []);
+      })
+      .catch((e) => {
+        if (!cancelled) setReviewsError(e instanceof Error ? e.message : "Erro ao carregar.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingReviews(false);
+      });
+    fetch(`/api/google/review-breakdown?location=${encodeURIComponent(selected)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d && d.ok && typeof d.total === "number") setDist(d as Dist);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [v2, selected]);
+
+  if (v2) {
+    const edit = (patch: Partial<Settings>) => {
+      setSettings((s) => ({ ...s, ...patch }));
+      setDirty(true);
+      setSettingsMsg("");
+    };
+    const saveV2 = async () => {
+      await saveSettings();
+      setDirty(false);
+    };
+    // Os interruptores da resposta automática gravam na hora (junto com o resto das configurações).
+    const toggleAuto = async (patch: Partial<Settings>) => {
+      const next = { ...settings, ...patch };
+      setSettings(next);
+      setAutoSaving(true);
+      setSettingsMsg("");
+      try {
+        const res = await fetch("/api/review-settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            location: selected,
+            keywords: next.keywords,
+            tone: next.tone,
+            signature: next.signature,
+            provider: next.provider,
+            apiKey: next.apiKey,
+            examples,
+            autoReply: next.autoReply,
+            autoReplyNegatives: next.autoReplyNegatives,
+            bannedWords: next.bannedWords,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Falha ao salvar.");
+        setSettingsMsg("Configurações salvas!");
+        setDirty(false);
+        if (next.apiKey.trim()) {
+          setHasApiKey(true);
+          setSettings((s) => ({ ...s, apiKey: "" }));
+        }
+      } catch (e) {
+        setSettings(settings);
+        setSettingsMsg(e instanceof Error ? e.message : "Não foi possível salvar.");
+      } finally {
+        setAutoSaving(false);
+      }
+    };
+    const generateAll = async () => {
+      setBulk(true);
+      for (const r of pending) {
+        const row = rows[r.name];
+        if (row?.draft || row?.sent) continue;
+        await generate(r);
+      }
+      setBulk(false);
+    };
+
+    const sentCount = pending.filter((r) => rows[r.name]?.sent).length;
+    const open = pending.filter((r) => !rows[r.name]?.sent);
+    const openPos = open.filter((r) => !(r.rating > 0 && r.rating <= 3)).length;
+    const openNeg = open.length - openPos;
+    const withoutDraft = open.filter((r) => !rows[r.name]?.draft).length;
+
+    const sampleTotal = reviews?.length ?? 0;
+    const total = dist ? dist.total : sampleTotal;
+    const answeredN = Math.min(total, (dist ? Math.max(0, dist.total - dist.unanswered) : answered.length) + sentCount);
+    const frac = total > 0 ? answeredN / total : 0;
+    const countOf = (st: number) =>
+      dist ? dist.counts.find((c) => c.stars === st)?.count ?? 0 : (reviews ?? []).filter((r) => r.rating === st).length;
+    const c5 = countOf(5);
+    const c4 = countOf(4);
+    const c13 = countOf(1) + countOf(2) + countOf(3);
+    const rated = c5 + c4 + c13;
+    const avg = dist
+      ? dist.average
+      : rated > 0
+        ? (reviews ?? []).reduce((a, r) => a + (r.rating > 0 ? r.rating : 0), 0) / rated
+        : 0;
+    const pct = (n: number) => (rated > 0 ? Math.round((n / rated) * 100) : 0);
+    const older = dist ? Math.max(0, dist.unanswered - pending.length) : 0;
+    const saveOk = settingsMsg === "Configurações salvas!";
+    const providerShort = PROVIDERS.find((p) => p.value === settings.provider)?.short ?? settings.provider;
+
+    return (
+      <div>
+        <PageHead
+          title="Avaliações com IA"
+          titleExtra={<ProfileChip />}
+          sub="A IA escreve a resposta citando o nome da pessoa e as palavras-chave do negócio. Você revisa e envia; negativas vêm só como sugestão."
+        >
+          {tab === "A" ? (
+            <>
+              <button type="button" className="btn l xbtn" onClick={loadReviews} disabled={loadingReviews}>
+                {loadingReviews ? "Carregando…" : reviews ? "Atualizar avaliações" : "Carregar avaliações"}
+              </button>
+              <button
+                type="button"
+                className="btn xbtn"
+                onClick={generateAll}
+                disabled={bulk || loadingReviews || withoutDraft === 0}
+                title="Gera a sugestão da IA para todas as pendentes. Nada é enviado sem você revisar."
+              >
+                {bulk ? "Gerando respostas…" : "Responder todas pendentes"}
+              </button>
+            </>
+          ) : null}
+        </PageHead>
+
+        <Seg
+          value={tab}
+          onChange={setTab}
+          style={{ marginBottom: 14 }}
+          options={[
+            { value: "A", label: "Responder avaliações" },
+            { value: "B", label: "Pedir avaliações (cards e QR)" },
+          ]}
+        />
+
+        {tab === "B" ? (
+          <CardsTool locations={locations} v2 />
+        ) : (
+          <>
+            <div className="row" style={{ gridTemplateColumns: "1fr 1fr 1fr 1.1fr" }}>
+              <div className="g">
+                <span className="lab">Nota no Google</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 38, fontWeight: 400 }}>
+                    {rated > 0 || dist ? avg.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "–"}
+                  </span>
+                  <div>
+                    <StarsV2 rating={Math.round(avg)} />
+                    <div className="lab" style={{ fontSize: 10.5 }}>
+                      {dist
+                        ? `${num(dist.total)} avaliações`
+                        : reviews
+                          ? `${num(sampleTotal)} mais recentes`
+                          : loadingReviews
+                            ? "carregando…"
+                            : "sem dados ainda"}
+                    </div>
+                  </div>
+                </div>
+                {([["5 estrelas", c5, false], ["4 estrelas", c4, false], ["1 a 3", c13, true]] as [string, number, boolean][]).map(([label, n, neg]) => (
+                  <div key={label} className="chn" style={{ gridTemplateColumns: "52px 1fr 30px" }}>
+                    <span>{label}</span>
+                    <span className="cb">
+                      <i className={neg ? "gw" : "grad gw"} style={{ width: `${pct(n)}%`, ...(neg ? { background: "#e11d48" } : {}) }} />
+                      <i className="ht" style={{ flex: 1 }} />
+                    </span>
+                    <b>{num(n)}</b>
+                  </div>
+                ))}
+              </div>
+
+              <div className="g ac">
+                <div className="hd">
+                  <h3>Pendentes</h3>
+                  <span
+                    className="rb ic"
+                    style={{ width: 32, height: 32 }}
+                    role="button"
+                    title="Ver as pendentes"
+                    onClick={() => {
+                      setBox("p");
+                      document.getElementById("av-caixa")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                  >
+                    ↗
+                  </span>
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 8, marginTop: 10 }}>
+                  <span style={{ fontSize: 54, fontWeight: 300, lineHeight: 1 }}>{reviews ? open.length : "–"}</span>
+                  <span style={{ fontSize: 10.5, opacity: 0.8, marginBottom: 6 }}>
+                    aguardando
+                    <br />
+                    resposta
+                  </span>
+                </div>
+                <div style={{ marginTop: 14 }}>
+                  <div className="hb">
+                    <span>Positivas</span>
+                    <u><b style={{ width: `${open.length ? Math.round((openPos / open.length) * 100) : 0}%` }} /></u>
+                    <span>{openPos}</span>
+                  </div>
+                  <div className="hb">
+                    <span>Negativas</span>
+                    <u><b style={{ width: `${open.length ? Math.round((openNeg / open.length) * 100) : 0}%` }} /></u>
+                    <span>{openNeg}</span>
+                  </div>
+                </div>
+                {older > 0 && (
+                  <div style={{ fontSize: 10.5, opacity: 0.8, marginTop: 10 }}>
+                    + {num(older)} sem resposta mais antigas (a caixa mostra as 50 mais recentes)
+                  </div>
+                )}
+              </div>
+
+              <div className="g">
+                <h3>Respondidas</h3>
+                <svg viewBox="0 0 220 122" style={{ width: "74%", display: "block", margin: "8px auto 0" }}>
+                  <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke="var(--track)" strokeWidth={26} />
+                  {frac > 0 && (
+                    <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke="url(#gg)" strokeWidth={26} strokeDasharray={277} strokeDashoffset={277 * (1 - frac)} />
+                  )}
+                </svg>
+                <div style={{ textAlign: "center", marginTop: -30 }}>
+                  <span style={{ fontSize: 22 }}>
+                    {reviews || dist ? num(answeredN) : "–"}
+                    <span style={{ fontSize: 12, color: "var(--mut)" }}>/{reviews || dist ? num(total) : "–"}</span>
+                  </span>
+                  <div className="lab" style={{ fontSize: 10.5 }}>
+                    {dist ? "avaliações com resposta no Google" : reviews ? "entre as mais recentes carregadas" : "aguardando as avaliações"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="g dkc">
+                <span style={{ fontSize: 11, opacity: 0.75 }}>↗ Resposta automática{autoSaving ? " · salvando…" : ""}</span>
+                <div className="tg" style={{ border: 0, fontSize: 12.5, color: "#fff", gap: 10 }}>
+                  <span>
+                    Responder avaliações novas automaticamente
+                    <small style={{ color: "rgba(255,255,255,.6)" }}>
+                      Responde sozinho as das últimas 24h, em até 1 hora, com a IA e o tom configurados.
+                    </small>
+                  </span>
+                  <span
+                    className={`sw${settings.autoReply ? "" : " off"}`}
+                    role="switch"
+                    aria-checked={settings.autoReply}
+                    tabIndex={0}
+                    onClick={() => { if (!autoSaving) void toggleAuto({ autoReply: !settings.autoReply }); }}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !autoSaving) void toggleAuto({ autoReply: !settings.autoReply }); }}
+                  />
+                </div>
+                <div className="tg" style={{ borderColor: "rgba(255,255,255,.14)", fontSize: 12.5, color: "#fff", gap: 10 }}>
+                  <span>
+                    Incluir avaliações negativas (1 a 3 estrelas)
+                    <small style={{ color: "rgba(255,255,255,.6)" }}>
+                      Desligado (recomendado): negativas ficam para você responder.
+                    </small>
+                  </span>
+                  <span
+                    className={`sw${settings.autoReplyNegatives ? "" : " off"}`}
+                    role="switch"
+                    aria-checked={settings.autoReplyNegatives}
+                    tabIndex={0}
+                    onClick={() => { if (!autoSaving) void toggleAuto({ autoReplyNegatives: !settings.autoReplyNegatives }); }}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !autoSaving) void toggleAuto({ autoReplyNegatives: !settings.autoReplyNegatives }); }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="row" style={{ gridTemplateColumns: "1.35fr 1fr", alignItems: "start" }}>
+              <div className="g" id="av-caixa">
+                <div className="hd" style={{ gap: 10, flexWrap: "wrap" }}>
+                  <h3>Caixa de avaliações</h3>
+                  <Seg
+                    value={box}
+                    onChange={setBox}
+                    options={[
+                      { value: "p", label: `A responder · ${open.length}` },
+                      { value: "r", label: `Já respondidas · ${num(answered.length + sentCount)}` },
+                    ]}
+                  />
+                </div>
+
+                {reviewsError && <div className="xnote b" style={{ marginTop: 12 }}>{reviewsError}</div>}
+                {loadingReviews && !reviews && <p className="lab" style={{ marginTop: 14 }}>Carregando as avaliações do Google…</p>}
+                {!loadingReviews && !reviews && !reviewsError && (
+                  <p className="lab" style={{ marginTop: 14 }}>Clique em “Carregar avaliações” para trazer as avaliações deste perfil.</p>
+                )}
+                {reviews && pending.length === 0 && answered.length === 0 && (
+                  <p className="lab" style={{ marginTop: 14 }}>Nenhuma avaliação encontrada para este perfil.</p>
+                )}
+
+                {box === "p" ? (
+                  <div>
+                    {reviews && reviews.length > 0 && open.length === 0 && (
+                      <p className="lab" style={{ marginTop: 14 }}>Tudo respondido por aqui. Nenhuma avaliação aguardando resposta.</p>
+                    )}
+                    {pending.map((r) => (
+                      <ReviewRowV2
+                        key={r.name}
+                        review={r}
+                        row={rows[r.name]}
+                        onGenerate={() => generate(r)}
+                        onSend={() => send(r)}
+                        onDraftChange={(v) => patchRow(r.name, { draft: v })}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div>
+                    {reviews && answered.length === 0 && sentCount === 0 && (
+                      <p className="lab" style={{ marginTop: 14 }}>Nenhuma avaliação respondida entre as mais recentes.</p>
+                    )}
+                    {answered.map((r) => (
+                      <div key={r.name} className="rv" style={{ borderColor: "var(--line)" }}>
+                        <ReviewHeadV2 review={r} right={<span className="cp">respondida</span>} />
+                        <div className="s" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5 }}>
+                          <span>Resposta publicada no Google</span>
+                          <br />
+                          {r.replyComment}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="g" style={{ marginBottom: 14, position: "relative", zIndex: 3 }}>
+                  <div className="hd">
+                    <h3>Como a IA deve responder</h3>
+                    {savingSettings ? (
+                      <span className="cp w">salvando…</span>
+                    ) : dirty ? (
+                      <span className="cp w">alterações não salvas</span>
+                    ) : saveOk ? (
+                      <span className="cp">salvo</span>
+                    ) : null}
+                  </div>
+
+                  <label>
+                    <span className="fd">Palavras-chave do negócio (separadas por vírgula)</span>
+                    <input className="in xin" value={settings.keywords} onChange={(e) => edit({ keywords: e.target.value })} placeholder="Ex.: espetinho em Sorocaba, churrasco, petiscaria" />
+                  </label>
+                  <div className="lab" style={{ fontSize: 10.5, marginTop: 4 }}>
+                    A IA cita o negócio com naturalidade e nunca diz que a pessoa elogiou algo que não escreveu.
+                  </div>
+
+                  <label>
+                    <span className="fd">Tom / estilo</span>
+                    <textarea className="in xin" rows={2} value={settings.tone} onChange={(e) => edit({ tone: e.target.value })} placeholder="Ex.: caloroso e próximo, tratar por você, agradecer sempre, oferecer contato nas negativas" />
+                  </label>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <label>
+                      <span className="fd">Assinatura</span>
+                      <input className="in xin" value={settings.signature} onChange={(e) => edit({ signature: e.target.value })} placeholder="Ex.: Equipe Espetinho do Vale" />
+                    </label>
+                    <div>
+                      <span className="fd">IA usada</span>
+                      <div
+                        className="in dd"
+                        style={{ display: "flex", borderRadius: 11, justifyContent: "space-between" }}
+                        onClick={() => setIaOpen((o) => !o)}
+                        onBlur={() => setIaOpen(false)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === "Enter") setIaOpen((o) => !o); if (e.key === "Escape") setIaOpen(false); }}
+                      >
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{providerShort}</span>
+                        <svg className="chv" viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        <div className={`pop${iaOpen ? " sh" : ""}`} style={{ width: 250, top: 44 }}>
+                          {PROVIDERS.map((p) => (
+                            <div
+                              key={p.value}
+                              className="pi"
+                              style={p.value === settings.provider ? { fontWeight: 600 } : undefined}
+                              onClick={(e) => { e.stopPropagation(); edit({ provider: p.value }); setIaOpen(false); }}
+                            >
+                              {p.label}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <label>
+                    <span className="fd">Palavras que não podemos usar</span>
+                    <input className="in xin" value={settings.bannedWords} onChange={(e) => edit({ bannedWords: e.target.value })} placeholder="Ex.: barato, promoção, desconto, parceiro" />
+                  </label>
+                  <div className="lab" style={{ fontSize: 10.5, marginTop: 4 }}>A IA fica proibida de usar essas palavras nas respostas.</div>
+
+                  <label>
+                    <span className="fd">Minha própria chave de IA (opcional)</span>
+                    <input
+                      className="in xin"
+                      type="password"
+                      autoComplete="off"
+                      value={settings.apiKey}
+                      onChange={(e) => edit({ apiKey: e.target.value })}
+                      placeholder={hasApiKey ? "Chave salva. Deixe em branco para manter, ou cole uma nova" : "Cole a chave do provedor escolhido, ou deixe em branco"}
+                    />
+                  </label>
+                  <div className="lab" style={{ fontSize: 10.5, marginTop: 4 }}>
+                    Guardada de forma criptografada. Em branco, usa a IA gratuita do sistema. Chaves grátis: Groq em console.groq.com/keys e Gemini em aistudio.google.com/apikey.
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                    <button type="button" className="bd xbtn" style={{ background: "var(--acc)" }} onClick={saveV2} disabled={savingSettings}>
+                      {savingSettings ? "Salvando…" : "Salvar configurações"}
+                    </button>
+                    {settingsMsg && !saveOk && <span className="xnote b" style={{ padding: "5px 10px" }}>{settingsMsg}</span>}
+                  </div>
+                </div>
+
+                <div className="g">
+                  <h3>Ensinar o tom do cliente</h3>
+                  <div className="lab" style={{ fontSize: 10.5, marginTop: 2 }}>
+                    Cole até 3 avaliações já respondidas pelo cliente. A IA aprende o jeito de falar dele. Vale ao salvar as configurações.
+                  </div>
+                  {examples.map((ex, i) =>
+                    ex.review || ex.reply || openEx[i] ? (
+                      <div key={i} className="s" style={{ marginTop: i === 0 ? 10 : 8 }}>
+                        <span>Exemplo {i + 1} · avaliação</span>
+                        <textarea
+                          className="in xin"
+                          rows={2}
+                          style={{ fontSize: 12, margin: "4px 0 8px" }}
+                          value={ex.review}
+                          onChange={(e) => { setExample(i, { review: e.target.value }); setDirty(true); setSettingsMsg(""); }}
+                          placeholder="Cole a avaliação que o cliente recebeu"
+                        />
+                        <span>Resposta que o cliente deu</span>
+                        <textarea
+                          className="in xin"
+                          rows={2}
+                          style={{ fontSize: 12, marginTop: 4 }}
+                          value={ex.reply}
+                          onChange={(e) => { setExample(i, { reply: e.target.value }); setDirty(true); setSettingsMsg(""); }}
+                          placeholder="Cole a resposta que ele escreveu"
+                        />
+                      </div>
+                    ) : (
+                      <button key={i} type="button" className="xdash" onClick={() => setOpenEx((o) => o.map((v, idx) => (idx === i ? true : v)))}>
+                        + Adicionar exemplo {i + 1}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -544,6 +1050,131 @@ function ReviewCard({
           {r.error && <p className="mt-2 text-sm text-red-400">{r.error}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ───────────── Peças do visual novo (v2) ───────────── */
+
+/** Página sem Google conectado / sem perfis (v2). */
+export function AvaliacoesEmptyV2() {
+  return (
+    <div>
+      <PageHead
+        title="Avaliações com IA"
+        sub="A IA escreve a resposta citando o nome da pessoa e as palavras-chave do negócio. Você revisa e envia; negativas vêm só como sugestão."
+      />
+      <div className="g" style={{ fontSize: 13, lineHeight: 1.6 }}>
+        <h3>Conecte o Google para começar</h3>
+        <p className="lab" style={{ fontSize: 12.5, margin: "4px 0 12px" }}>
+          Conecte a conta do Google e sincronize os perfis em Agendamentos. Depois disso as avaliações aparecem aqui para responder.
+        </p>
+        <Link href="/agendamento" className="btn a xbtn">Ir para Agendamentos</Link>
+      </div>
+    </div>
+  );
+}
+
+function StarsV2({ rating }: { rating: number }) {
+  const r = Math.max(0, Math.min(5, rating));
+  return (
+    <div className="stars" aria-label={`${r} estrelas`}>
+      {"★".repeat(r)}
+      {r < 5 && <span style={{ opacity: 0.3 }}>{"★".repeat(5 - r)}</span>}
+    </div>
+  );
+}
+
+function agoV2(iso: string) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const diff = Date.now() - d.getTime();
+  const h = Math.floor(diff / 3600000);
+  if (h < 1) return "agora há pouco";
+  if (h < 24) return `há ${h} hora${h > 1 ? "s" : ""}`;
+  if (h < 48) return "ontem";
+  return d.toLocaleDateString("pt-BR");
+}
+
+function ReviewHeadV2({ review, right }: { review: Review; right?: ReactNode }) {
+  return (
+    <>
+      <div className="hd" style={{ gap: 10 }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
+          <span className="lgo" style={{ width: 32, height: 32 }}>{initialsOf(review.reviewer)}</span>
+          <div style={{ minWidth: 0 }}>
+            <b style={{ fontSize: 13, fontWeight: 500 }}>{review.reviewer}</b>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <StarsV2 rating={review.rating} />
+              {right ? <span className="lab" style={{ fontSize: 10.5 }}>· {agoV2(review.createTime)}</span> : null}
+            </div>
+          </div>
+        </div>
+        {right ?? <span className="lab" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{agoV2(review.createTime)}</span>}
+      </div>
+      {review.comment ? (
+        <p style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.5 }}>{review.comment}</p>
+      ) : (
+        <p className="lab" style={{ fontSize: 12, marginTop: 8 }}>Avaliação sem texto, só a nota.</p>
+      )}
+    </>
+  );
+}
+
+function ReviewRowV2({
+  review,
+  row,
+  onGenerate,
+  onSend,
+  onDraftChange,
+}: {
+  review: Review;
+  row?: RowState;
+  onGenerate: () => void;
+  onSend: () => void;
+  onDraftChange: (v: string) => void;
+}) {
+  const r = row ?? { draft: "", generating: false, sending: false, sent: false, error: "" };
+  const negativa = review.rating > 0 && review.rating <= 3;
+  return (
+    <div className="rv" style={{ borderColor: "var(--line)" }}>
+      <ReviewHeadV2
+        review={review}
+        right={r.sent ? <span className="cp">respondida</span> : negativa ? <span className="cp b">Negativa · revise antes de enviar</span> : undefined}
+      />
+      {r.sent ? (
+        <>
+          <div className="s" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5 }}>
+            <span>Resposta publicada no Google</span>
+            <br />
+            {r.draft}
+          </div>
+          <div style={{ marginTop: 9 }}>
+            <span className="cp" style={{ padding: "7px 12px", fontSize: 12 }}>✓ Resposta publicada no Google</span>
+          </div>
+        </>
+      ) : r.draft ? (
+        <>
+          <div className="lab" style={{ fontSize: 10.5, marginTop: 10 }}>{negativa ? "Sugestão para você aprovar:" : "Sua resposta:"}</div>
+          <textarea className="in xin" rows={3} style={{ minHeight: 62 }} value={r.draft} onChange={(e) => onDraftChange(e.target.value)} />
+          <div style={{ marginTop: 9, display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button type="button" className="btn a xbtn" onClick={onSend} disabled={r.sending || !r.draft.trim()}>
+              {r.sending ? "Enviando…" : "Enviar resposta"}
+            </button>
+            <button type="button" className="btn l xbtn" onClick={onGenerate} disabled={r.generating}>
+              {r.generating ? "Gerando…" : "Gerar outra"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div style={{ marginTop: 9 }}>
+          <button type="button" className="btn xbtn" onClick={onGenerate} disabled={r.generating}>
+            {r.generating ? "Gerando…" : "Gerar resposta com IA"}
+          </button>
+        </div>
+      )}
+      {r.error && <div className="xnote b" style={{ marginTop: 8 }}>{r.error}</div>}
     </div>
   );
 }

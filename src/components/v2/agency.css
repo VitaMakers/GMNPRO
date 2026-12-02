@@ -1,0 +1,25 @@
+/* Telas de agência do visual v2 (Ranking, Prospecção, Locais, Equipe). Tudo sob `.v2 .agx`. */
+.v2 .agx input.in,.v2 .agx textarea.in,.v2 .agx select.in{display:block;width:100%;outline:0;font:inherit;font-size:13px;color:var(--ink)}
+.v2 .agx input.in:focus,.v2 .agx textarea.in:focus,.v2 .agx select.in:focus{border-color:var(--acc2)}
+.v2 .agx input.in::placeholder,.v2 .agx textarea.in::placeholder{color:var(--mut)}
+.v2 .agx select.in option{color:#141b26}
+.v2 .agx button.btn,.v2 .agx button.bd,.v2 .agx a.btn{cursor:pointer;font-family:inherit;text-decoration:none}
+.v2 .agx button.btn:disabled,.v2 .agx button.bd:disabled{opacity:.5;cursor:default}
+.v2 .agx .sm{padding:5px 11px;font-size:11px}
+.v2 .agx .opt{cursor:pointer;text-align:center;border:0;font:inherit;color:var(--ink);display:block;width:100%}
+.v2 .agx .opt b{font-size:13px;font-weight:500}
+.v2 .agx .opt.on{outline:2px solid var(--acc2)}
+.v2 .agx .opt.on b{color:var(--acc)}
+.v2 .agx .lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:8px 4px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer;text-align:left}
+.v2 .agx .lrow:first-child{border-top:0}
+.v2 .agx .lrow.on{color:var(--acc);font-weight:500}
+.v2 .agx .lrow small{display:block;color:var(--mut);font-size:11px}
+.v2 .agx .mapwrap{margin-top:10px;border-radius:16px;overflow:hidden;position:relative;z-index:0}
+.v2 .agx .mapwrap>div{border-radius:16px}
+.v2 .agx .err{font-size:11.5px;color:#be123c}
+.v2 .agx .warn{font-size:11.5px;color:#b45309;background:rgba(217,119,6,.14);border-radius:10px;padding:8px 10px}
+.v2.dk .agx .warn{color:#fbbf24}
+.v2 .agx .tw{overflow-x:auto}
+.v2 .agx .ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2 .agx .ckb{border-radius:5px;display:inline-block;flex:none}
+.v2 .agx input.in.capin{width:44px;margin:0;padding:3px 6px;display:inline-block;text-align:center;font-size:11px}

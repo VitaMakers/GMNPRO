@@ -1,6 +1,8 @@
 @import url('https://api.fontshare.com/v2/css?f[]=switzer@500,600,700,800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap');
 @import "tailwindcss";
+@import "./v2.css" layer(components);
 
 :root {
   /* Tema claro (fundo branco). Marca GMN Profile: azul-marinho + turquesa. */
@@ -175,3 +177,6 @@ h4,
 
 /* Sombra suave de card (estilo fintech). */
 .card-soft { box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 32px -12px rgba(16,24,40,.12); }
+
+/* Visual novo (v2): títulos herdam a fonte do shell (a regra global acima é sem camada e venceria). */
+.v2 h1, .v2 h2, .v2 h3, .v2 h4, .v2 h5 { font-family: inherit; letter-spacing: normal; }

@@ -6,6 +6,9 @@ import { useActiveProfile, initActiveProfile, setActiveProfile } from "@/lib/pro
 import { GRID_SIZES, gridCredits, buildGrid } from "@/lib/geogrid";
 import { rankingMetrics, RANKING_GLOSSARY, competitorTable, overallPosition } from "@/lib/rankingMetrics";
 import { rankColor } from "@/components/GridMap";
+import { ProfileChip } from "@/components/v2/ShellV2";
+import { PageHead, Seg } from "@/components/v2/ui";
+import "@/components/v2/agency.css";
 
 const GridMap = dynamic(() => import("@/components/GridMap"), { ssr: false });
 
@@ -38,10 +41,13 @@ export default function RankingTool({
   locations,
   trial,
   credits: initialCredits,
+  v2,
 }: {
   locations: LocationOption[];
   trial: boolean;
   credits: number;
+  /** Visual novo (v2): mesma lógica, outra marcação. */
+  v2?: boolean;
 }) {
   const active = useActiveProfile();
   // Empresa de terceiros (sem ser administrador): escolhida pela busca por nome.
@@ -72,6 +78,7 @@ export default function RankingTool({
   // Pré-visualização da grade (pontos pretos) antes de analisar — sem gastar crédito.
   const [previewCenter, setPreviewCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [howOpen, setHowOpen] = useState(false); // só no v2
 
   useEffect(() => {
     if (locations[0]) initActiveProfile(locations[0].location_name);
@@ -219,6 +226,255 @@ export default function RankingTool({
   }
 
   const center = useMemo(() => (run ? { lat: run.center_lat, lng: run.center_lng } : null), [run]);
+
+  if (v2) {
+    const mine = locations.filter((l) => (l.title ?? "").toLowerCase().includes(mineFilter.trim().toLowerCase()));
+    const hint = !selected
+      ? "Escolha a empresa no passo 1."
+      : keyword.trim().length === 0
+        ? "Digite uma palavra-chave."
+        : credits < need
+          ? `Esta grade usa ${need} créditos; você tem ${credits}.`
+          : "";
+    const evoRuns = run ? history.filter((h) => h.keyword === run.keyword && h.avg_rank != null) : [];
+    const hasEvo = evoRuns.length >= 2;
+    return (
+      <div className="agx">
+        <PageHead
+          title="Análise de Ranking"
+          titleExtra={!otherMode ? <ProfileChip /> : null}
+          sub="Veja onde o perfil aparece no Google Maps em vários pontos da cidade e descubra onde você domina e onde some."
+        >
+          <span className="dd" style={{ padding: "9px 14px", cursor: "default" }}>Créditos: <b style={{ fontWeight: 600 }}>{credits.toLocaleString("pt-BR")}</b></span>
+        </PageHead>
+
+        <div className="g" style={{ marginBottom: 14, padding: "12px 16px" }}>
+          <div className="hd" style={{ cursor: "pointer" }} onClick={() => setHowOpen((o) => !o)} role="button" aria-expanded={howOpen}>
+            <b style={{ fontSize: 13, fontWeight: 500 }}>Como funciona o Mapa de Ranqueamento?</b>
+            <span className="rb">{howOpen ? "−" : "+"}</span>
+          </div>
+          {howOpen && (
+            <div style={{ fontSize: 12.5, lineHeight: 1.6, color: "var(--mut)", marginTop: 8 }}>
+              Dividimos a região ao redor da empresa numa grade de pontos. Em cada ponto, consultamos o Google Maps como se alguém estivesse buscando ali e anotamos a posição da empresa para a palavra-chave.{" "}
+              <b style={{ color: rankColor(1), fontWeight: 600 }}>Verde (1 a 3)</b> aparece no topo, <b style={{ color: rankColor(5), fontWeight: 600 }}>amarelo (4 a 10)</b>, <b style={{ color: rankColor(15), fontWeight: 600 }}>vermelho (11 a 20)</b> e <b style={{ color: rankColor(null), fontWeight: 600 }}>cinza (20+)</b> quando não aparece no top 20 ali.{" "}
+              Posição média, Top 3 e Top 10 resumem o desempenho na região; &ldquo;Você x concorrentes&rdquo; mostra quem domina mais pontos. Os dados são reais do Google Maps, posição por posição. Cada ponto usa 1 crédito.
+            </div>
+          )}
+        </div>
+
+        {trial && (
+          <div className="g" style={{ marginBottom: 14, padding: "12px 16px", fontSize: 12.5, lineHeight: 1.5, color: "var(--mut)" }}>
+            Este recurso faz parte do seu plano. Você pode <b style={{ color: "var(--ink)", fontWeight: 500 }}>ver tudo agora no teste</b>; os créditos para rodar as análises são liberados quando você assinar.
+          </div>
+        )}
+
+        <div className="row" style={{ gridTemplateColumns: "1fr 1.6fr", alignItems: "start" }}>
+          <div style={{ minWidth: 0 }}>
+            <div className="g" style={{ marginBottom: 14 }}>
+              <b style={{ fontSize: 13.5, fontWeight: 500 }}>1. Qual empresa você quer analisar?</b>
+              <div className="row c2" style={{ margin: "10px 0 0", gap: 8 }}>
+                <button type="button" className={`s opt${!otherMode ? " on" : ""}`} style={{ textAlign: "left" }} onClick={() => setOtherMode(false)}>
+                  <b>Meus perfis</b><span>Perfis que você administra</span>
+                </button>
+                <button type="button" className={`s opt${otherMode ? " on" : ""}`} style={{ textAlign: "left" }} onClick={() => setOtherMode(true)}>
+                  <b>Não sou administrador</b><span>Qualquer empresa do Google Maps</span>
+                </button>
+              </div>
+
+              {!otherMode && (
+                locations.length === 0 ? (
+                  <div className="lab" style={{ fontSize: 12, marginTop: 10, lineHeight: 1.5 }}>Você ainda não tem perfis conectados. Use a aba &ldquo;Não sou administrador&rdquo; ou conecte o Google em Agendamentos.</div>
+                ) : (
+                  <>
+                    <input className="in" style={{ marginTop: 10 }} value={mineFilter} onChange={(e) => setMineFilter(e.target.value)} placeholder={`Buscar entre os seus ${locations.length} perfis pelo nome`} />
+                    <div className="scr" style={{ maxHeight: 170, marginTop: 6 }}>
+                      {mine.map((l) => {
+                        const on = l.location_name === ownSelected;
+                        return (
+                          <button type="button" key={l.location_name} className={`lrow${on ? " on" : ""}`} onClick={() => setActiveProfile(l.location_name)}>
+                            <span className="ell">{l.title ?? "Perfil sem nome"}</span>
+                            {on && <span style={{ fontSize: 11, flex: "none" }}>selecionado</span>}
+                          </button>
+                        );
+                      })}
+                      {mine.length === 0 && <div className="lab" style={{ fontSize: 12, padding: "8px 4px" }}>Nenhum perfil com esse nome.</div>}
+                    </div>
+                  </>
+                )
+              )}
+
+              {otherMode && (
+                other ? (
+                  <div className="s" style={{ marginTop: 10, display: "flex", gap: 10, alignItems: "center", outline: "2px solid var(--acc2)" }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <b className="ell" style={{ fontSize: 13 }}>{other.title}</b>
+                      {other.address && <span className="ell" style={{ display: "block" }}>{other.address}</span>}
+                    </div>
+                    <button type="button" className="btn l sm" onClick={() => { setOther(null); setOtherResults([]); }}>Trocar empresa</button>
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+                      <input className="in" style={{ flex: 1, margin: 0, minWidth: 180, width: "auto" }} value={otherQuery} onChange={(e) => setOtherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") searchOther(); }} placeholder="Nome da empresa + cidade (ex.: Restaurante do Zé Taubaté)" />
+                      <button type="button" className="btn" onClick={searchOther} disabled={otherBusy || otherQuery.trim().length < 3}>{otherBusy ? "Buscando…" : "Buscar empresa"}</button>
+                    </div>
+                    <div className="lab" style={{ fontSize: 11, marginTop: 6, lineHeight: 1.45 }}>
+                      Aqui vai o <b style={{ color: "var(--ink)", fontWeight: 500 }}>nome da empresa</b>. A busca que você quer medir (ex.: &ldquo;restaurante perto de mim&rdquo;) vai no passo 2, em Palavra-chave.
+                    </div>
+                    {looksLikeKeyword && (
+                      <div className="warn" style={{ marginTop: 6 }}>
+                        Isso parece uma palavra-chave, não o nome de uma empresa. Digite o nome da empresa aqui e use &ldquo;{otherQuery.trim()}&rdquo; no campo Palavra-chave.
+                      </div>
+                    )}
+                    {otherMsg && <div className="err" style={{ marginTop: 6 }}>{otherMsg}</div>}
+                    {otherResults.length > 0 && (
+                      <>
+                        <div style={{ fontSize: 11.5, fontWeight: 500, marginTop: 10 }}>Clique na empresa que você quer analisar:</div>
+                        <div className="scr" style={{ maxHeight: 220, marginTop: 4 }}>
+                          {otherResults.map((c) => (
+                            <button type="button" key={c.placeId} className="lrow" onClick={() => { setOther({ placeId: c.placeId, title: c.name, address: c.address, lat: c.lat, lng: c.lng }); setOtherResults([]); }}>
+                              <span style={{ minWidth: 0 }}><span className="ell" style={{ display: "block" }}>{c.name}</span><small className="ell">{c.address}</small></span>
+                              <span className="btn sm" style={{ flex: "none" }}>Selecionar</span>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )
+              )}
+            </div>
+
+            <div className="g">
+              <b style={{ fontSize: 13.5, fontWeight: 500 }}>2. Qual busca medir?</b>
+              <div className="lab" style={{ fontSize: 11, marginTop: 3, lineHeight: 1.45 }}>A palavra-chave é o que o cliente digita no Google. Depois escolha o tamanho da grade e a distância entre os pontos.</div>
+              <label>
+                <span className="fd">Palavra-chave</span>
+                <input className="in" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Ex.: restaurante perto de mim" />
+              </label>
+              <span className="fd">Tamanho da grade (1 crédito por ponto)</span>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 6, marginTop: 5 }}>
+                {GRID_SIZES.map((g) => (
+                  <button type="button" key={g} className={`s opt${grid === g ? " on" : ""}`} onClick={() => setGrid(g)}>
+                    <b>{g}×{g}</b><span>{gridCredits(g)} créditos</span>
+                  </button>
+                ))}
+              </div>
+              <span className="fd">Distância entre pontos</span>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 6, marginTop: 5 }}>
+                {SPACINGS.map((s) => (
+                  <button type="button" key={s.km} className={`s opt${spacing === s.km ? " on" : ""}`} onClick={() => setSpacing(s.km)}>
+                    <b>{s.label}</b>
+                  </button>
+                ))}
+              </div>
+              <div className="lab" style={{ fontSize: 11, marginTop: 6 }}>Cobre ~{((grid - 1) * spacing).toLocaleString("pt-BR")} km de lado ao redor da empresa.</div>
+              <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
+                <button type="button" className="btn l" style={{ justifyContent: "center" }} onClick={() => setRun(null)} disabled={!run || !previewCenter} title={run ? "Volta para a prévia da grade (não gasta créditos)" : "A prévia já aparece no mapa ao lado"}>Ver prévia da grade</button>
+                <button type="button" className="btn a" style={{ flex: 1, justifyContent: "center" }} onClick={analyze} disabled={!canRun}>
+                  {running ? `Analisando ${need} pontos…` : `Analisar (${need} créditos)`}
+                </button>
+              </div>
+              {!canRun && !running && hint && <div className="lab" style={{ fontSize: 11, textAlign: "center", marginTop: 8 }}>{hint}</div>}
+              {error && <div className="err" style={{ textAlign: "center", marginTop: 8 }}>{error}</div>}
+              {running && <div className="lab" style={{ fontSize: 11, textAlign: "center", marginTop: 8 }}>Pode levar até 1 a 3 minutos em grades grandes.</div>}
+            </div>
+          </div>
+
+          <div className="g" style={{ minWidth: 0 }}>
+            <div className="hd" style={{ flexWrap: "wrap", gap: 8 }}>
+              <b style={{ fontSize: 13.5, fontWeight: 500 }}>
+                {run ? `Mapa de ranqueamento · "${run.keyword}"` : previewCenter ? "Pré-visualização da grade" : "Mapa de ranqueamento"}
+              </b>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                {!run && previewCenter && <span className="lab" style={{ fontSize: 10.5 }}>Ajuste grade e distância antes de analisar</span>}
+                {run && (mapMode === "pins" ? (
+                  <span className="lab" style={{ fontSize: 10.5 }}>
+                    <i className="lgd" style={{ background: rankColor(1), borderRadius: 9 }} />1–3{" "}
+                    <i className="lgd" style={{ background: rankColor(5), borderRadius: 9, marginLeft: 6 }} />4–10{" "}
+                    <i className="lgd" style={{ background: rankColor(15), borderRadius: 9, marginLeft: 6 }} />11–20{" "}
+                    <i className="lgd" style={{ background: rankColor(null), borderRadius: 9, marginLeft: 6 }} />20+
+                  </span>
+                ) : (
+                  <span className="lab" style={{ fontSize: 10.5 }}>
+                    <i style={{ display: "inline-block", width: 34, height: 8, borderRadius: 9, background: "linear-gradient(90deg,#dc2626,#f59e0b,#059669)", verticalAlign: -1, marginRight: 5 }} />pior → melhor
+                  </span>
+                ))}
+                {run && <Seg value={mapMode} onChange={setMapMode} options={[{ value: "pins", label: "Pinos" }, { value: "heat", label: "Calor" }]} />}
+              </div>
+            </div>
+
+            {run && center ? (
+              <>
+                <div className="mapwrap"><GridMap points={run.points} center={center} title={selectedTitle} mode={mapMode} /></div>
+                <OverallBanner run={run} title={selectedTitle} v2 />
+                <MetricsPanel points={run.points} gridSize={run.grid_size} top10={run.top10_pct ?? 0} v2 />
+                <Competitors run={run} myTitle={selectedTitle} v2 />
+                <Diagnosis run={run} v2 />
+                <div className="s" style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "10px 12px" }}>
+                  <b style={{ fontSize: 12.5 }}>Acompanhar automaticamente:</b>
+                  {(["weekly", "monthly"] as const).map((f) => (
+                    <button type="button" key={f} className={`btn ${schedFreq === f ? "a" : "l"}`} style={{ padding: "6px 12px", fontSize: 11.5 }} onClick={() => schedule(f)} disabled={schedBusy}>
+                      {f === "weekly" ? "Semanal" : "Mensal"}
+                    </button>
+                  ))}
+                  {schedFreq && (
+                    <button type="button" className="btn l" style={{ padding: "6px 12px", fontSize: 11.5, color: "#be123c" }} onClick={() => schedule(null)} disabled={schedBusy}>Desligar</button>
+                  )}
+                  <span>{schedFreq
+                    ? `Ativo (${schedFreq === "weekly" ? "toda semana" : "todo mês"}): usa ${Math.min(run.grid_size, 7) ** 2} créditos por análise (grade até 7×7).`
+                    : "Acompanhamento usa grade até 7×7 para proteger o saldo. Só roda em plano pago com crédito."}</span>
+                </div>
+              </>
+            ) : previewCenter ? (
+              <>
+                <div className="mapwrap"><GridMap points={previewPoints} center={previewCenter} mode="pins" preview /></div>
+                <div className="s" style={{ marginTop: 10, fontSize: 12, lineHeight: 1.5, color: "var(--mut)" }}>
+                  São os <b style={{ display: "inline", fontSize: 12, color: "var(--ink)" }}>{need} pontos</b> que serão medidos, cobrindo{" "}
+                  <b style={{ display: "inline", fontSize: 12, color: "var(--ink)" }}>~{((grid - 1) * spacing).toLocaleString("pt-BR")} km</b> de lado ao redor da empresa.
+                  Ajuste a grade e a distância até ficar do tamanho que você quer. Isto é só uma prévia e{" "}
+                  <b style={{ display: "inline", fontSize: 12, color: "var(--ink)" }}>não gasta créditos</b>. Ao clicar em Analisar, cada ponto usa 1 crédito.
+                </div>
+              </>
+            ) : (
+              <div className="s" style={{ marginTop: 10, minHeight: 380, display: "grid", placeItems: "center", textAlign: "center", border: "1.5px dashed var(--line)" }}>
+                <div>
+                  <b style={{ fontSize: 14 }}>{previewBusy ? "Carregando pré-visualização…" : "Nenhuma análise ainda"}</b>
+                  <span style={{ fontSize: 12 }}>{previewBusy ? "Buscando a localização da empresa para desenhar a grade." : "Escolha a empresa e a palavra-chave. A prévia da grade aparece aqui antes de analisar."}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {(hasEvo || history.length > 0) && (
+          <div className="row" style={{ gridTemplateColumns: hasEvo && history.length > 0 ? "1fr 1.2fr" : "1fr", alignItems: "start" }}>
+            {run && hasEvo && <Evolution history={history} keyword={run.keyword} v2 />}
+            {history.length > 0 && (
+              <div className="g" style={{ minWidth: 0 }}>
+                <b style={{ fontSize: 13.5, fontWeight: 500 }}>Histórico de análises</b>
+                <div className="scr" style={{ maxHeight: 420, marginTop: 6 }}>
+                  {history.map((h) => (
+                    <div className="tg" key={h.id ?? h.created_at} style={{ fontSize: 12.5, gap: 10 }}>
+                      <span style={{ minWidth: 0 }}>
+                        <span className="ell" style={{ display: "block" }}>&ldquo;{h.keyword}&rdquo;</span>
+                        <small>{new Date(h.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · {h.grid_size}×{h.grid_size} · {h.spacing_km.toLocaleString("pt-BR")} km</small>
+                      </span>
+                      <span style={{ display: "flex", gap: 12, alignItems: "center", fontSize: 11.5, flex: "none" }}>
+                        <span className="lab">média <b style={{ color: "var(--ink)" }}>{h.avg_rank != null ? h.avg_rank.toLocaleString("pt-BR") : "—"}</b></span>
+                        <span className="lab">top3 <b style={{ color: rankColor(1) }}>{h.top3_pct ?? 0}%</b></span>
+                        <button type="button" className={`btn sm ${run && (run.id ?? run.created_at) === (h.id ?? h.created_at) ? "a" : "l"}`} onClick={() => setRun(h)}>Ver mapa</button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -565,7 +821,7 @@ export default function RankingTool({
   );
 }
 
-function Competitors({ run, myTitle }: { run: Run; myTitle: string }) {
+function Competitors({ run, myTitle, v2 }: { run: Run; myTitle: string; v2?: boolean }) {
   // Comparação você × concorrentes com as mesmas métricas (SoLV, ARP,
   // cobertura) calculadas ao longo da grade inteira.
   const rows = competitorTable(run.points);
@@ -577,6 +833,40 @@ function Competitors({ run, myTitle }: { run: Run; myTitle: string }) {
   if (rows.length === 0) return null;
   const ordered = [me, ...rivals].filter(Boolean) as typeof rows;
   const maxSolv = Math.max(...ordered.map((r) => r.solv), 1);
+  if (v2) {
+    return (
+      <>
+        <div style={{ fontSize: 13, fontWeight: 500, marginTop: 14 }}>Comparação de localizações: você x concorrentes</div>
+        <div className="lab" style={{ fontSize: 10.5 }}>Mesmas métricas para cada negócio ao longo da grade nesta palavra-chave. SoLV = % de pontos no top 3.</div>
+        <div className="tw">
+          <table style={{ marginTop: 4, minWidth: 480 }}>
+            <thead>
+              <tr><th>Geral</th><th>Negócio</th><th>SoLV</th><th>ARP</th><th>Cobertura</th><th>Melhor</th><th>Nota</th></tr>
+            </thead>
+            <tbody>
+              {ordered.map((r) => (
+                <tr key={r.key} style={r === me ? { fontWeight: 600 } : undefined}>
+                  <td>{r.rank}º</td>
+                  <td>
+                    <span style={{ display: "inline-block", width: 52, height: 8, borderRadius: 9, background: "var(--track)", verticalAlign: "middle", marginRight: 8 }}>
+                      <span style={{ display: "block", height: "100%", borderRadius: 9, width: `${(r.solv / maxSolv) * 100}%`, background: r === me ? rankColor(1) : "#9ca3af" }} />
+                    </span>
+                    <span title={r.title}>{r.title}{r === me ? " (você)" : ""}</span>
+                  </td>
+                  <td style={r === me ? { color: rankColor(1) } : undefined}>{r.solv}%</td>
+                  <td>{r.arp != null ? r.arp.toLocaleString("pt-BR") : "—"}</td>
+                  <td>{r.coverage}%</td>
+                  <td>{r.best ? `${r.best}º` : "—"}</td>
+                  <td>{r.rating != null ? `${r.rating.toLocaleString("pt-BR")}★` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="lab" style={{ fontSize: 10, marginTop: 6 }}>Baseado no top 10 de cada ponto. Rivais que nunca entram no top 10 não aparecem. Análises antigas podem mostrar menos concorrentes.</div>
+      </>
+    );
+  }
   return (
     <div className="mt-4 rounded-2xl border border-border bg-surface-2/50 p-4">
       <p className="mb-1 text-sm font-semibold">Comparação de localizações — você × concorrentes</p>
@@ -625,7 +915,7 @@ function Competitors({ run, myTitle }: { run: Run; myTitle: string }) {
   );
 }
 
-function Evolution({ history, keyword }: { history: Run[]; keyword: string }) {
+function Evolution({ history, keyword, v2 }: { history: Run[]; keyword: string; v2?: boolean }) {
   const runs = history.filter((h) => h.keyword === keyword && h.avg_rank != null).slice(0, 12).reverse();
   if (runs.length < 2) return null;
   const vals = runs.map((r) => r.avg_rank as number);
@@ -637,6 +927,30 @@ function Evolution({ history, keyword }: { history: Run[]; keyword: string }) {
   const path = runs.map((r, i) => `${i ? "L" : "M"} ${x(i)} ${y(r.avg_rank as number)}`).join(" ");
   const first = vals[0], last = vals[vals.length - 1];
   const improved = last < first; // posição menor = melhor
+  if (v2) {
+    const fmt = (n: number) => n.toLocaleString("pt-BR");
+    return (
+      <div className="g" style={{ minWidth: 0 }}>
+        <div className="hd" style={{ gap: 8, flexWrap: "wrap" }}>
+          <b style={{ fontSize: 13.5, fontWeight: 500 }}>Evolução da posição · &ldquo;{keyword}&rdquo;</b>
+          <span className={`cp${improved ? "" : last > first ? " b" : " w"}`}>{improved ? "▲ melhorou" : last > first ? "▼ piorou" : "estável"} ({fmt(first)} → {fmt(last)})</span>
+        </div>
+        <svg viewBox={`0 0 ${W} ${H + 16}`} style={{ width: "100%", marginTop: 8 }}>
+          <g transform="translate(0,12)">
+            <path d={path} fill="none" stroke="#0f766e" strokeWidth="2.2" />
+            <g fill="#0f766e" stroke="#fff" strokeWidth="1.5">
+              {runs.map((r, i) => <circle key={i} cx={x(i)} cy={y(r.avg_rank as number)} r={i === runs.length - 1 ? 4.5 : 4} />)}
+            </g>
+            <g fontSize="11" fill="currentColor">
+              <text x={x(0) - 6} y={y(first) - 9}>{fmt(first)}</text>
+              <text x={x(runs.length - 1)} y={y(last) - 9} textAnchor="end">{fmt(last)}</text>
+            </g>
+          </g>
+        </svg>
+        <div className="lab" style={{ fontSize: 10.5 }}>Posição média ao longo das análises (mais baixo = melhor). Rode análises periódicas para acompanhar.</div>
+      </div>
+    );
+  }
   return (
     <div className="rounded-3xl border border-border bg-white p-5 card-soft">
       <div className="mb-2 flex items-center justify-between">
@@ -654,7 +968,7 @@ function Evolution({ history, keyword }: { history: Run[]; keyword: string }) {
   );
 }
 
-function Diagnosis({ run }: { run: Run }) {
+function Diagnosis({ run, v2 }: { run: Run; v2?: boolean }) {
   const pts = run.points;
   const n = pts.length || 1;
   const found = pts.filter((p) => p.rank != null);
@@ -687,6 +1001,24 @@ function Diagnosis({ run }: { run: Run }) {
   if (rivals.length) recs.push(`Quem domina a região: ${rivals.join(", ")}. Veja o que eles têm a mais (nº de avaliações, fotos, posts) e supere no volume e na constância.`);
   recs.push("Construa menções locais (site, redes, listas e parceiros citando nome + endereço + bairros) — ajuda o Google a entender seu alcance e melhora o ranqueamento nas bordas.");
 
+  if (v2) {
+    const bi = { display: "inline", fontSize: 12 } as const;
+    return (
+      <div className="s" style={{ marginTop: 12, fontSize: 12, lineHeight: 1.55, padding: 12, border: "1.5px solid rgba(20,163,148,.4)", color: "var(--mut)" }}>
+        <b style={{ fontSize: 13, color: "var(--ink)" }}>Diagnóstico: como melhorar as regiões fracas</b>
+        Você aparece no top 3 em <b style={bi}>{Math.round((top3 / n) * 100)}%</b> da região e some (20+) em <b style={bi}>{Math.round((beyond / n) * 100)}%</b>. Região mais fraca: <b style={bi}>ao {weak.k}</b>.
+        {recs.map((r, i) => (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "18px 1fr", gap: 6, marginTop: 8, color: "var(--ink)" }}>
+            <b style={{ color: "var(--acc)", fontSize: 12 }}>{i + 1}.</b>
+            <span style={{ fontSize: 12, color: "var(--ink)" }}>{r}</span>
+          </div>
+        ))}
+        <div style={{ borderTop: "1px solid var(--line)", marginTop: 10, paddingTop: 8, fontSize: 11 }}>
+          Por que você fica 20+ nos pontos distantes: o Google pesa muito a distância de quem busca. Você não muda o endereço, mas melhora relevância (palavra-chave/categorias) e proeminência (avaliações, posts, autoridade). É isso que amplia seu raio.
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mt-4 rounded-2xl border border-brand/30 bg-brand/5 p-4">
       <p className="text-sm font-semibold">🩺 Diagnóstico — como melhorar as regiões fracas</p>
@@ -717,10 +1049,27 @@ function Legend({ c, t }: { c: string; t: string }) {
 }
 
 /** Destaque: a posição geral da empresa para a palavra-chave (o número que resume a análise). */
-function OverallBanner({ run, title }: { run: Run; title: string }) {
+function OverallBanner({ run, title, v2 }: { run: Run; title: string; v2?: boolean }) {
   const o = overallPosition(run.points);
   if (!o) return null;
   const col = rankColor(o.position);
+  if (v2) {
+    const bi = { display: "inline", fontSize: 11.5 } as const;
+    return (
+      <div className="s" style={{ marginTop: 12, display: "grid", gridTemplateColumns: "70px 1fr", gap: 14, alignItems: "center", padding: 12 }}>
+        <b style={{ display: "grid", placeItems: "center", width: 70, height: 70, borderRadius: 99, background: col, color: "#fff", fontSize: 24 }}>{o.position}º</b>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 500, color: "var(--ink)" }}>Posição geral: {o.position}º de {o.total} empresas para &ldquo;{run.keyword}&rdquo;</div>
+          <span style={{ fontSize: 11.5, lineHeight: 1.5 }}>
+            <b style={{ ...bi, color: "var(--ink)" }}>{title}</b>
+            {o.centerRank != null ? <> aparece em <b style={bi}>{o.centerRank}º</b> no ponto onde fica a empresa</> : <> não aparece no top 20 no ponto onde fica a empresa</>}
+            {o.outside > 0 ? <> e fica fora do top 20 em <b style={bi}>{o.outside} de {o.points}</b> pontos da região.</> : <> e aparece no top 20 em todos os {o.points} pontos.</>}
+          </span>
+          <div className="lab" style={{ fontSize: 10.5, marginTop: 3 }}>A posição geral compara a posição média na região inteira com a de cada empresa que apareceu nos resultados.{o.approx ? " Esta análise é antiga e guardou menos concorrentes por ponto; rode de novo para a posição exata." : ""}</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-white p-4">
       <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-extrabold text-white" style={{ background: col }}>
@@ -741,9 +1090,36 @@ function OverallBanner({ run, title }: { run: Run; title: string }) {
   );
 }
 
-function MetricsPanel({ points, gridSize, top10 }: { points: Run["points"]; gridSize: number; top10: number }) {
+function MetricsPanel({ points, gridSize, top10, v2 }: { points: Run["points"]; gridSize: number; top10: number; v2?: boolean }) {
   const [open, setOpen] = useState(false);
   const m = rankingMetrics(points);
+  if (v2) {
+    return (
+      <>
+        <div className="row c4" style={{ margin: "10px 0 0", gap: 8 }}>
+          <div className="s"><span>ARP · Posição média</span><b>{m.arp != null ? m.arp.toLocaleString("pt-BR") : "—"}</b></div>
+          <div className="s"><span>ATRP · Posição total</span><b>{m.atrp != null ? m.atrp.toLocaleString("pt-BR") : "—"}</b></div>
+          <div className="s"><span>SoLV · Top 3</span><b style={{ color: rankColor(1) }}>{m.solv}%</b></div>
+          <div className="s"><span>Top 10</span><b style={{ color: rankColor(5) }}>{top10}%</b></div>
+        </div>
+        <div className="lab" style={{ fontSize: 11, textAlign: "center", marginTop: 6 }}>
+          Grade {gridSize}×{gridSize} · apareceu em <b style={{ color: "var(--ink)" }}>{m.found}</b> de {m.total} pontos no top 20 ({m.foundPct}%)
+        </div>
+        <div style={{ fontSize: 11.5, color: "var(--acc)", marginTop: 4, cursor: "pointer", textAlign: "center" }} onClick={() => setOpen((o) => !o)} role="button">
+          {open ? "Ocultar explicação das métricas" : "O que significam ARP, ATRP e SoLV?"}
+        </div>
+        {open && (
+          <div className="s" style={{ marginTop: 8, fontSize: 11.5, lineHeight: 1.5, padding: 12, color: "var(--mut)" }}>
+            {RANKING_GLOSSARY.map((g, i) => (
+              <div key={g.sigla} style={i ? { marginTop: 8 } : undefined}>
+                <b style={{ fontSize: 12, color: "var(--ink)" }}>{g.sigla} · {g.nome}</b>{g.desc}
+              </div>
+            ))}
+          </div>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">

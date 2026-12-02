@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export default function AdminAffiliateButton({ userId, email }: { userId: string; email?: string }) {
+export default function AdminAffiliateButton({ userId, email, v2 = false }: { userId: string; email?: string; v2?: boolean }) {
   const [busy, setBusy] = useState(false);
 
   async function gen() {
@@ -30,6 +30,14 @@ export default function AdminAffiliateButton({ userId, email }: { userId: string
     } finally {
       setBusy(false);
     }
+  }
+
+  if (v2) {
+    return (
+      <button type="button" onClick={gen} disabled={busy} className="btn l" style={{ padding: "6px 9px", cursor: "pointer", opacity: busy ? 0.6 : 1 }}>
+        {busy ? "…" : "Afiliado"}
+      </button>
+    );
   }
 
   return (

@@ -3,6 +3,8 @@ import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import RelatorioBuilder from "@/components/RelatorioBuilder";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Relatório — GMN Profile" };
 export const dynamic = "force-dynamic";
@@ -30,6 +32,14 @@ export default async function RelatorioPage() {
     .select("name, logo_url, color, phone, site")
     .eq("user_id", user.id)
     .maybeSingle();
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <RelatorioBuilder v2 locations={locations} initialBranding={branding ?? null} />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

@@ -5,6 +5,8 @@ import { getAccess } from "@/lib/access";
 import { getCredits } from "@/lib/credits";
 import { PROSPECT_CREDITS } from "@/lib/dataforseo";
 import ProspeccaoTool from "@/components/ProspeccaoTool";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Prospecção — GMN Profile" };
 
@@ -20,6 +22,14 @@ export default async function ProspeccaoPage() {
   // Recurso exclusivo de agência.
   if (!access.entitlements.geoGrid) redirect("/desempenho");
   const credits = await getCredits(supabase, user.id, access);
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <ProspeccaoTool credits={credits} cost={PROSPECT_CREDITS} v2 />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

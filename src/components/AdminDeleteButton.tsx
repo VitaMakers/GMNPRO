@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function AdminDeleteButton({ userId, email }: { userId: string; email: string }) {
+export default function AdminDeleteButton({ userId, email, v2 = false }: { userId: string; email: string; v2?: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -27,6 +27,14 @@ export default function AdminDeleteButton({ userId, email }: { userId: string; e
     } finally {
       setLoading(false);
     }
+  }
+
+  if (v2) {
+    return (
+      <button type="button" onClick={remove} disabled={loading} className="btn l" style={{ padding: "6px 9px", cursor: "pointer", opacity: loading ? 0.6 : 1, color: "var(--red)" }}>
+        {loading ? "…" : "Excluir"}
+      </button>
+    );
   }
 
   return (

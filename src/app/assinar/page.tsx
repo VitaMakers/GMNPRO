@@ -5,6 +5,8 @@ import AssinarPlans from "@/components/AssinarPlans";
 import ManageSubscriptionButton from "@/components/ManageSubscriptionButton";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Assinar — GMN Profile" };
 
@@ -20,6 +22,42 @@ export default async function AssinarPage() {
   // Novos usuários (sem plano) ou bloqueados veem só a tela de escolher plano,
   // sem o menu/abas do sistema. Quem já tem acesso vê o cabeçalho completo.
   const minimal = !access.allowed;
+
+  // Visual novo (v2): só para quem a trava libera E já tem acesso ao sistema.
+  // Quem está sem acesso (novo, bloqueado, teste expirado) continua na tela
+  // mínima de escolher plano, sem o menu — mesmo com o v2 ligado.
+  if (isUiV2(access) && access.allowed) {
+    const v2Info = access.trial
+      ? {
+          sub: `Seu teste grátis termina em ${access.daysLeft} dia(s). Assine agora e a cobrança só começa quando o teste acabar.`,
+          statusLabel: "teste grátis",
+          statusTone: "warn" as const,
+          note: `Teste grátis · ${access.daysLeft} dia(s) restante(s)`,
+          canManage: true,
+        }
+      : {
+          sub: "Seu plano do GMN Profile — troque de plano, veja faturas ou cancele quando quiser",
+          statusLabel: access.status === "admin" ? "administrador" : access.status === "comp" ? "liberada" : "ativa",
+          note:
+            access.status === "admin"
+              ? "Conta de administrador — acesso completo, sem cobrança."
+              : access.status === "comp"
+                ? "Acesso liberado pela equipe do GMN Profile."
+                : "Sua assinatura está ativa. Obrigado!",
+          canManage: true,
+        };
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <AssinarPlans
+          v2
+          v2Info={v2Info}
+          trial={access.trial || !!access.needsPlan}
+          currentTier={access.tier}
+          initialPhone={String(user.user_metadata?.phone ?? user.user_metadata?.whatsapp ?? "")}
+        />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">
