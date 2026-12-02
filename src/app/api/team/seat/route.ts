@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
 import { getAccess } from "@/lib/access";
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     if (!customerId) {
       const customer = await stripe.customers.create({ email: user.email ?? undefined, metadata: { user_id: user.id } });
       customerId = customer.id;
-      await supabase.from("subscriptions").upsert({ user_id: user.id, stripe_customer_id: customerId }, { onConflict: "user_id" });
+      await createAdminClient().from("subscriptions").upsert({ user_id: user.id, stripe_customer_id: customerId }, { onConflict: "user_id" });
     }
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { reportAuth } from "@/lib/reportAuth";
 import { getAccess } from "@/lib/access";
 import { getValidAccessToken } from "@/lib/google/token";
@@ -36,6 +36,9 @@ export async function GET(request: Request) {
 /** Roda uma análise de geo-grid. */
 export async function POST(request: Request) {
   const supabase = await createClient();
+  // Créditos ficam em subscriptions, agora só-leitura para o usuário (0034).
+  // O débito/recarga passa pelo service_role, sempre escopado a user.id.
+  const adminDb = createAdminClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -82,7 +85,7 @@ export async function POST(request: Request) {
     }
   } catch { /* coluna ausente: ignora */ }
 
-  const credits = await getCredits(supabase, user.id, access);
+  const credits = await getCredits(adminDb, user.id, access);
   if (credits < need) {
     return NextResponse.json(
       { error: "sem_creditos", detail: `Esta grade usa ${need} créditos; você tem ${credits}.`, credits },
@@ -91,7 +94,7 @@ export async function POST(request: Request) {
   }
 
   // Cobra ANTES de rodar (débito atômico) e estorna se a análise falhar.
-  if (!(await spendCredits(supabase, user.id, need))) {
+  if (!(await spendCredits(adminDb, user.id, need))) {
     return NextResponse.json(
       { error: "sem_creditos", detail: `Esta grade usa ${need} créditos e seu saldo não é suficiente.`, credits },
       { status: 402 },
@@ -105,7 +108,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true, run, credits: remaining, title: run.title });
   } catch (e) {
-    await refundCredits(supabase, user.id, need);
+    await refundCredits(adminDb, user.id, need);
     const msg = e instanceof Error ? e.message : "erro ao analisar";
     if (msg === "sem_coordenadas") {
       return NextResponse.json({ error: "sem_coordenadas", detail: "Não foi possível localizar esta empresa no mapa. Tente buscar de novo pelo nome com a cidade." }, { status: 422 });

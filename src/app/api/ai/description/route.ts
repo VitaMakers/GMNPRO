@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   const { data: settings } = await supabase
     .from("review_settings")
     .select("business_name, keywords, provider, api_key")
+    .eq("user_id", user.id)
     .eq("location_name", location)
     .maybeSingle();
 
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
   const { data: loc } = await supabase
     .from("gmb_locations")
     .select("title")
+    .eq("user_id", user.id)
     .eq("location_name", location)
     .maybeSingle();
 

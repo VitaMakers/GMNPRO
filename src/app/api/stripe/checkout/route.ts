@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getStripe, buildLineItem } from "@/lib/stripe";
 import type { Tier, Cycle } from "@/lib/entitlements";
 import { ENTITLEMENTS } from "@/lib/entitlements";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         metadata: { user_id: user.id },
       });
       customerId = customer.id;
-      await supabase
+      await createAdminClient()
         .from("subscriptions")
         .upsert({ user_id: user.id, stripe_customer_id: customerId }, { onConflict: "user_id" });
     }

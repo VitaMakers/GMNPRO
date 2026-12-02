@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import { dataForSeoConfigured, mapsProspects, PROSPECT_CREDITS } from "@/lib/dataforseo";
 import { getCredits, spendCredits, refundCredits } from "@/lib/credits";
@@ -15,6 +15,9 @@ export const maxDuration = 120;
  */
 export async function POST(request: Request) {
   const supabase = await createClient();
+  // Créditos em subscriptions são só-leitura para o usuário (0034); débito
+  // e recarga via service_role, escopados a user.id.
+  const adminDb = createAdminClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -36,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "dados_incompletos", detail: "Informe o segmento e a cidade." }, { status: 400 });
   }
 
-  const credits = await getCredits(supabase, user.id, access);
+  const credits = await getCredits(adminDb, user.id, access);
   if (credits < PROSPECT_CREDITS) {
     return NextResponse.json(
       { error: "sem_creditos", detail: `Cada busca usa ${PROSPECT_CREDITS} créditos; você tem ${credits}.`, credits },
@@ -55,7 +58,7 @@ export async function POST(request: Request) {
 
   // Cobra ANTES de buscar (débito atômico) e estorna se der erro ou vier vazio:
   // assim ninguém recebe a lista sem pagar, nem com vários pedidos ao mesmo tempo.
-  if (!(await spendCredits(supabase, user.id, PROSPECT_CREDITS))) {
+  if (!(await spendCredits(adminDb, user.id, PROSPECT_CREDITS))) {
     return NextResponse.json(
       { error: "sem_creditos", detail: `Cada busca usa ${PROSPECT_CREDITS} créditos e seu saldo não é suficiente.`, credits },
       { status: 402 },
@@ -64,12 +67,12 @@ export async function POST(request: Request) {
   try {
     const items = await mapsProspects(`${term} em ${city}`, undefined, point);
     if (items.length === 0) {
-      await refundCredits(supabase, user.id, PROSPECT_CREDITS);
+      await refundCredits(adminDb, user.id, PROSPECT_CREDITS);
       return NextResponse.json({ ok: true, items: [], credits, charged: 0 });
     }
     return NextResponse.json({ ok: true, items, credits: Math.max(0, credits - PROSPECT_CREDITS), charged: PROSPECT_CREDITS });
   } catch (e) {
-    await refundCredits(supabase, user.id, PROSPECT_CREDITS);
+    await refundCredits(adminDb, user.id, PROSPECT_CREDITS);
     return NextResponse.json({ error: "falha", detail: e instanceof Error ? e.message : "erro na busca" }, { status: 502 });
   }
 }

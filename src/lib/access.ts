@@ -69,7 +69,9 @@ export async function getAccess(
     meta = (authData?.user?.user_metadata ?? {}) as Record<string, unknown>;
   }
   const planChosen = meta.plan_chosen === true;
-  const metaTier = typeof meta.plan_tier === "string" ? (meta.plan_tier as string) : null;
+  // O tier NUNCA vem de user_metadata.plan_tier (gravável pelo próprio
+  // usuário, permitia auto-elevar o plano). Fonte única: subscriptions.tier,
+  // escrita só pelo servidor (webhook do Stripe / rotas admin).
 
   // Assinatura da conta efetiva (dono). Membro lê via admin.
   let sub: Record<string, unknown> | null = null;
@@ -80,7 +82,7 @@ export async function getAccess(
     sub = data as Record<string, unknown> | null;
   }
 
-  const tier = metaTier ?? (sub?.tier as string) ?? "essencial";
+  const tier = (sub?.tier as string) ?? "essencial";
   const ent = entitlementsFor(tier);
   const base = { tier, entitlements: ent, accountId, isMember };
 
