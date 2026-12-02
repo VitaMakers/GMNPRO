@@ -89,6 +89,13 @@ export default function AppHeader({
     })();
   }, [seeded]);
 
+  // Visual novo (FASE 1): liga a camada de tema só para a conta de teste (admin).
+  // É só uma classe no <body>; não muda nenhuma lógica. Sai da conta = volta ao normal.
+  useEffect(() => {
+    document.body.classList.toggle("ui-v2", isAdmin);
+    return () => document.body.classList.remove("ui-v2");
+  }, [isAdmin]);
+
   async function sair() {
     const supabase = createClient();
     await supabase.auth.signOut();

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import "./ui-v2.css";
 
 const sans = Inter({
   subsets: ["latin"],
