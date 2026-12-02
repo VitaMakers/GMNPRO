@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
+import SuporteV2 from "@/components/v2/SuporteV2";
 import { whatsappLink, supportWhatsappDisplay, SUPPORT_EMAIL } from "@/lib/support";
 
 export const metadata = { title: "Suporte — GMN Profile" };
@@ -15,6 +18,14 @@ export default async function SuportePage() {
 
   const access = await getAccess(supabase, user.id, user.email, { meta: user.user_metadata });
   if (!access.allowed) redirect("/assinar");
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <SuporteV2 />
+      </ShellV2>
+    );
+  }
 
   const msg = "Olá! Preciso de ajuda com o GMN Profile.";
 

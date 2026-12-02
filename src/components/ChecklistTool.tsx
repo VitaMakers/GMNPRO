@@ -14,6 +14,7 @@ import {
 } from "@/lib/checklist";
 import type { MapPoint } from "@/components/LocationsMap";
 import MailModal from "@/components/MailModal";
+import { Seg, Logo } from "@/components/v2/ui";
 
 const LocationsMap = dynamic(() => import("@/components/LocationsMap"), { ssr: false });
 
@@ -43,9 +44,12 @@ const STATUS_COLOR: Record<ItemStatus, { bg: string; border: string; text: strin
 export default function ChecklistTool({
   locations = [],
   connected = false,
+  v2 = false,
 }: {
   locations?: LocationOption[];
   connected?: boolean;
+  /** Visual novo (v2): mesma lógica, outra marcação. */
+  v2?: boolean;
 }) {
   const autoEnabled = connected && locations.length > 0;
 
@@ -234,6 +238,295 @@ export default function ChecklistTool({
     }
     return pts;
   }, [locations, selected, profile, coords]);
+
+  if (v2) {
+    const stCls: Record<ItemStatus, string> = { bom: "", razoavel: "w", fraco: "b" };
+    const stTxt: Record<ItemStatus, string> = { bom: "Bom", razoavel: "Razoável", fraco: "Fraco" };
+    const catOf = (id: string) => CHECKLIST.find((c) => c.items.some((i) => i.id === id))?.title ?? "";
+    const analyzed = !!analyzedAt;
+    const btn = { cursor: "pointer" } as const;
+    const prioritiesCard = (
+      <div className="g">
+        <div className="hd">
+          <div>
+            <h3>O que falta para concluir</h3>
+            <div className="lab" style={{ fontSize: 10.5 }}>Os itens de maior impacto que ainda faltam</div>
+          </div>
+          {(!autoEnabled || analyzed) && top.length > 0 && <span className="cnt" style={{ width: 20, height: 20 }}>{top.length}</span>}
+        </div>
+        {autoEnabled && !analyzed ? (
+          <p className="lab" style={{ fontSize: 12, marginTop: 14, lineHeight: 1.5 }}>
+            Analise o perfil para ver, em ordem de impacto, o que ainda falta fazer.
+          </p>
+        ) : top.length === 0 ? (
+          <p style={{ fontSize: 12.5, marginTop: 14, lineHeight: 1.5, color: "var(--acc)" }}>
+            Parabéns! O perfil está 100% otimizado segundo esta análise. Mantenha a constância de postagens e avaliações.
+          </p>
+        ) : (
+          <div style={{ marginTop: 4 }}>
+            {top.map((item, i) => {
+              const act = V2_ACTIONS[item.id];
+              const d = isAuto(item.id) ? auto?.[item.id]?.detail : undefined;
+              return (
+                <div key={item.id} className="cli" style={{ gridTemplateColumns: "20px 1fr auto" }}>
+                  <b style={{ color: "#e11d48", fontWeight: 600 }}>{i + 1}.</b>
+                  <span>
+                    {item.label}
+                    <small>{catOf(item.id)} · peso {item.weight} · {d || item.tip}</small>
+                  </span>
+                  {act ? (
+                    <a className="btn l" href={act.href} style={{ padding: "6px 12px", fontSize: 11 }}>{act.label}</a>
+                  ) : <span />}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+
+    return (
+      <div>
+        {autoEnabled ? (
+          <div className="g" style={{ marginBottom: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+            <div style={{ maxWidth: 560 }}>
+              <h3>Análise completa do perfil</h3>
+              <div className="lab" style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.5 }}>
+                O sistema marca sozinho o que já está feito, calcula a nota e mostra o que falta. Os itens com o selo{" "}
+                <span className="au">auto</span> são preenchidos automaticamente após a análise.
+              </div>
+              {analyzed && !error && (
+                <div style={{ fontSize: 11.5, color: "var(--acc)", marginTop: 8 }}>Perfil analisado em {analyzedAt}.</div>
+              )}
+              {!analyzed && !error && !analyzing && (
+                <div className="lab" style={{ fontSize: 11.5, marginTop: 8 }}>
+                  Perfil selecionado: <b style={{ color: "var(--ink)", fontWeight: 500 }}>{selectedTitle}</b>. Clique em “Analisar meu perfil”.
+                </div>
+              )}
+              {analyzing && <div className="lab" style={{ fontSize: 11.5, marginTop: 8 }}>Lendo o perfil no Google…</div>}
+              {analyzed && failedBlocks.length > 0 && (
+                <div style={{ fontSize: 11.5, marginTop: 8, color: "#b45309", lineHeight: 1.5 }}>
+                  O Google não respondeu o bloco de <b>{failedBlocks.join(", ")}</b> nesta análise. Esses itens ficaram fora da nota. Clique em “Analisar de novo”.
+                </div>
+              )}
+              {error && <div style={{ fontSize: 11.5, marginTop: 8, color: "#e11d48" }}>{error}</div>}
+              {shareUrl && (
+                <div style={{ fontSize: 11.5, marginTop: 6, wordBreak: "break-all" }}>
+                  <a href={shareUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--acc)", textDecoration: "underline" }}>{shareUrl}</a>{" "}
+                  <span className="lab">(link copiado)</span>
+                </div>
+              )}
+              {mailMsg && <div style={{ fontSize: 11.5, marginTop: 6, color: "var(--acc)" }}>{mailMsg}</div>}
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button type="button" className="btn a" onClick={analyze} disabled={analyzing} style={{ ...btn, opacity: analyzing ? 0.6 : 1 }}>
+                {analyzing ? "Analisando…" : analyzed ? "Analisar de novo" : "Analisar meu perfil"}
+              </button>
+              {analyzed && !error && (
+                <>
+                  <button type="button" className="btn" onClick={share} disabled={sharing} style={{ ...btn, opacity: sharing ? 0.6 : 1 }}>
+                    {sharing ? "Gerando…" : "Relatório PDF / Link para o cliente"}
+                  </button>
+                  <button type="button" className="btn l" onClick={() => { setMailMsg(""); setMailOpen(true); }} style={btn}>
+                    Enviar por e-mail
+                  </button>
+                </>
+              )}
+            </div>
+            {mailOpen && (
+              <MailModal
+                location={selected}
+                title={selectedTitle}
+                onClose={() => setMailOpen(false)}
+                onSent={(m) => { setMailMsg(m); setMailOpen(false); }}
+                onError={(m) => { setError(m); setMailOpen(false); }}
+              />
+            )}
+          </div>
+        ) : (
+          <div className="g" style={{ marginBottom: 14 }}>
+            <h3>Análise manual</h3>
+            <p className="lab" style={{ fontSize: 12, marginTop: 4, lineHeight: 1.5 }}>
+              Conecte o Google e sincronize seus perfis (em <a href="/agendamento" style={{ color: "var(--acc)" }}>Agendamentos</a>) para a análise automática.
+              Enquanto isso, marque abaixo o que o perfil já tem e veja a nota.
+            </p>
+          </div>
+        )}
+
+        {autoEnabled ? (
+          <div className="row" style={{ gridTemplateColumns: "1.7fr 1fr", alignItems: "start" }}>
+            <div>
+              <div className="g" style={{ marginBottom: 14, padding: 10 }}>
+                <Seg
+                  value={mapMode}
+                  onChange={setMapMode}
+                  options={[{ value: "pins", label: "Mapa de Locais" }, { value: "heat", label: "Mapa de Calor" }]}
+                  style={{ display: "grid", gridTemplateColumns: "1fr 1fr", textAlign: "center", marginBottom: 8 }}
+                />
+                <div style={{ borderRadius: 16, overflow: "hidden" }}>
+                  {mapPoints.length > 0 ? (
+                    <LocationsMap points={mapPoints} mode={mapMode} height={300} />
+                  ) : (
+                    <div className="lab" style={{ height: 300, display: "grid", placeItems: "center", textAlign: "center", background: "var(--sub)", fontSize: 12, padding: 16 }}>
+                      Carregando a localização dos seus perfis…
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="row" style={{ gridTemplateColumns: "1fr 1.2fr", marginBottom: 0 }}>
+                <div className="g" style={{ textAlign: "center" }}>
+                  <h3 style={{ textAlign: "left" }}>Pontuação Geral</h3>
+                  <svg viewBox="0 0 220 122" style={{ width: "80%", display: "block", margin: "10px auto 0" }}>
+                    <defs>
+                      <linearGradient id="ckv2gg" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0" stopColor="#14a394" />
+                        <stop offset="1" stopColor="#0b5d57" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke="var(--track)" strokeWidth="24" />
+                    {analyzed && (
+                      <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke={score >= 75 ? "url(#ckv2gg)" : ring} strokeWidth="24" strokeDasharray="277" strokeDashoffset={277 * (1 - score / 100)} />
+                    )}
+                  </svg>
+                  <div style={{ marginTop: -36 }}>
+                    <span style={{ fontSize: 30 }}>
+                      {analyzed ? score : "–"}
+                      <span style={{ fontSize: 13, color: "var(--mut)" }}>/100</span>
+                    </span>
+                  </div>
+                  {analyzed ? (
+                    <span className={`cp ${score >= 75 ? "" : score >= 50 ? "w" : "b"}`}>{label}</span>
+                  ) : (
+                    <span className="au m">Analise o perfil</span>
+                  )}
+                  <div className="lab" style={{ fontSize: 10.5, marginTop: 6 }}>
+                    Desempenho do negócio{analyzed ? ` · ${doneItems} de ${totalItems} itens concluídos` : ""}
+                  </div>
+                </div>
+                <div className="g">
+                  <h3>Pontuação Detalhada</h3>
+                  {[
+                    { n: detail.fraco, label: "Fraco", sub: "Métricas que precisam de atenção", c: "#e11d48" },
+                    { n: detail.razoavel, label: "Razoável", sub: "Métricas com potencial de melhoria", c: "#d97706" },
+                    { n: detail.bom, label: "Bom", sub: "Métricas em excelente estado", c: "#16a34a" },
+                  ].map((r, i) => (
+                    <div key={r.label} className="s" style={{ display: "grid", gridTemplateColumns: "38px 1fr", gap: 10, alignItems: "center", marginTop: i ? 8 : 10 }}>
+                      <b style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 99, background: analyzed ? r.c : "var(--track)", color: analyzed ? "#fff" : "var(--mut)", fontSize: 15 }}>
+                        {analyzed ? r.n : "–"}
+                      </b>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 500, color: "var(--ink)" }}>{r.label}</div>
+                        <span>{r.sub}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {profile ? (
+              <ProfileCardV2 profile={profile} fallbackTitle={selectedTitle} />
+            ) : (
+              <div className="g" style={{ minHeight: 400, display: "grid", placeItems: "center", textAlign: "center" }}>
+                <div>
+                  <GoogleG className="mx-auto h-10 w-10" />
+                  <div style={{ fontSize: 16, fontWeight: 500, marginTop: 12 }}>{selectedTitle}</div>
+                  <p className="lab" style={{ fontSize: 12, marginTop: 4, lineHeight: 1.5 }}>
+                    Clique em “Analisar meu perfil” para ver o card completo do Google.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        <div className="row" style={{ gridTemplateColumns: "1fr 1.3fr" }}>
+          {autoEnabled ? (
+            <ScoreHistoryV2 history={history} />
+          ) : (
+            <div className="g" style={{ textAlign: "center" }}>
+              <div className="hd">
+                <div style={{ textAlign: "left" }}>
+                  <h3>Sua nota de otimização</h3>
+                  <div className="lab" style={{ fontSize: 10.5 }}>{doneItems} de {totalItems} itens concluídos</div>
+                </div>
+                <button type="button" className="btn l" onClick={reset} style={{ ...btn, padding: "6px 12px", fontSize: 11 }}>Limpar</button>
+              </div>
+              <div style={{ fontSize: 44, fontWeight: 500, marginTop: 18, color: ring }}>
+                {score}<span style={{ fontSize: 14, color: "var(--mut)" }}>/100</span>
+              </div>
+              <span className={`cp ${score >= 75 ? "" : score >= 50 ? "w" : "b"}`}>{label}</span>
+            </div>
+          )}
+          {prioritiesCard}
+        </div>
+
+        {autoEnabled && manualItems.length > 0 && analyzed && (
+          <div className="g" style={{ marginBottom: 14, padding: "11px 16px", fontSize: 12, color: "var(--mut)" }}>
+            A nota considera só o que dá para verificar no Google. Há{" "}
+            <b style={{ color: "var(--ink)", fontWeight: 500 }}>{manualItems.length} {manualItems.length === 1 ? "item" : "itens"} de hábito</b>{" "}
+            (ex.: mensagens, fotos otimizadas) que só você confirma: marque-os na lista abaixo.
+          </div>
+        )}
+
+        <div className="row c2" style={{ alignItems: "start" }}>
+          {CHECKLIST.map((cat) => {
+            const catDone = cat.items.filter((i) => checked[i.id]).length;
+            const tot = cat.items.reduce((s, i) => s + i.weight, 0);
+            const got = cat.items.filter((i) => checked[i.id]).reduce((s, i) => s + i.weight, 0);
+            return (
+              <div key={cat.id} className="g" style={{ marginBottom: 0 }}>
+                <div className="hd">
+                  <h3>{cat.title}</h3>
+                  <span className="lab" style={{ fontSize: 11 }}>{catDone} de {cat.items.length} · {got}/{tot} pontos</span>
+                </div>
+                {cat.items.map((item) => {
+                  const a = isAuto(item.id);
+                  const st = statusOf(item);
+                  const unavailable = unverifiable.some((u) => u.id === item.id);
+                  const pending = a && (!analyzed || unavailable);
+                  const d = a ? auto?.[item.id]?.detail : undefined;
+                  const sub = pending
+                    ? unavailable
+                      ? "Não disponível pela API do Google para este perfil. Não entra na nota."
+                      : "Será verificado na análise."
+                    : checked[item.id]
+                      ? d || item.tip
+                      : d ? `${d} · ${item.tip}` : item.tip;
+                  return (
+                    <div key={item.id} className="cli" style={{ padding: "8px 0" }}>
+                      {pending ? (
+                        <span className="dot" style={{ background: "var(--track)", color: "var(--mut)" }}>·</span>
+                      ) : a ? (
+                        <span className={`dot ${stCls[st]}`}>{checked[item.id] ? "✓" : "!"}</span>
+                      ) : (
+                        <span
+                          className={`dot ${stCls[st]}`}
+                          style={{ cursor: "pointer" }}
+                          role="checkbox"
+                          aria-checked={!!checked[item.id]}
+                          tabIndex={0}
+                          title={checked[item.id] ? "Clique para desmarcar" : "Clique para marcar como feito"}
+                          onClick={() => toggle(item.id)}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(item.id); } }}
+                        >
+                          {checked[item.id] ? "✓" : "!"}
+                        </span>
+                      )}
+                      <span style={a ? undefined : { cursor: "pointer" }} onClick={a ? undefined : () => toggle(item.id)}>
+                        {item.label} {a ? <span className="au">auto</span> : <span className="au m">manual</span>}
+                        <small>{sub}</small>
+                      </span>
+                      {pending ? <span className="au m">{unavailable ? "sem dado" : "aguardando"}</span> : <span className={`cp ${stCls[st]}`}>{stTxt[st]}</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -795,3 +1088,148 @@ function IconTag() { return <svg viewBox="0 0 24 24" className={ico} fill="none"
 function IconFlag() { return <svg viewBox="0 0 24 24" className={ico} fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 21V4a1 1 0 011-1h13l-2 4 2 4H6" /></svg>; }
 function IconCheck() { return <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>; }
 function IconAlert() { return <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg>; }
+
+/* ───────────── Visual novo (v2) ───────────── */
+
+/** Atalhos de "O que falta para concluir" para a tela que resolve cada item. */
+const V2_ACTIONS: Record<string, { label: string; href: string }> = {
+  cat_principal: { label: "Ver categorias", href: "/pesquisar-categoria" },
+  cat_secundarias: { label: "Ver categorias", href: "/pesquisar-categoria" },
+  descricao: { label: "Gerar descrição", href: "#descricao-ia" },
+  foto_capa: { label: "Geotag", href: "/geotag" },
+  logo: { label: "Geotag", href: "/geotag" },
+  fotos_variadas: { label: "Geotag", href: "/geotag" },
+  fotos_recentes: { label: "Geotag", href: "/geotag" },
+  fotos_otimizadas: { label: "Geotag", href: "/geotag" },
+  videos: { label: "Agendar mídia", href: "/agendamento" },
+  posts: { label: "Agendar post", href: "/agendamento" },
+  botao: { label: "Agendar post", href: "/agendamento" },
+  pedir: { label: "Pedir avaliações", href: "/cards" },
+  responder: { label: "Responder", href: "/avaliacoes" },
+  nota: { label: "Ver avaliações", href: "/avaliacoes" },
+  volume: { label: "Pedir avaliações", href: "/cards" },
+  qa: { label: "Ver perguntas", href: "/avaliacoes" },
+};
+
+function ScoreHistoryV2({ history }: { history: { score: number; analyzed_at: string }[] }) {
+  const h = history.slice(-12);
+  const W = 400, H = 150, x0 = 20, x1 = 380, y0 = 34, y1 = 118;
+  const vals = h.map((p) => p.score);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const span = Math.max(8, max - min);
+  const x = (i: number) => x0 + (i * (x1 - x0)) / Math.max(1, h.length - 1);
+  const y = (v: number) => y1 - ((v - min) / span) * (y1 - y0);
+  const line = h.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.score).toFixed(1)}`).join(" ");
+  const diff = h.length >= 2 ? vals[vals.length - 1] - vals[0] : 0;
+  const fmt = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  };
+  // Rótulos: no máximo 4, espalhados.
+  const step = Math.max(1, Math.ceil((h.length - 1) / 3));
+  const show = (i: number) => i === h.length - 1 || (i % step === 0 && h.length - 1 - i >= step / 2);
+  return (
+    <div className="g">
+      <div className="hd">
+        <div>
+          <h3>Sua nota de otimização</h3>
+          <div className="lab" style={{ fontSize: 10.5 }}>Evolução a cada análise</div>
+        </div>
+        {h.length >= 2 && (
+          <span className={`cp ${diff > 0 ? "" : diff < 0 ? "b" : "w"}`}>
+            {diff > 0 ? `↑ ${diff} ${diff === 1 ? "ponto" : "pontos"}` : diff < 0 ? `↓ ${-diff} ${diff === -1 ? "ponto" : "pontos"}` : "estável"}
+          </span>
+        )}
+      </div>
+      {h.length >= 2 ? (
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", marginTop: 10, color: "var(--ink)" }}>
+          <path d={`${line} L${x1} 130 L${x0} 130Z`} fill="rgba(15,118,110,.12)" />
+          <path d={line} fill="none" stroke="var(--acc)" strokeWidth="2.2" strokeLinejoin="round" />
+          <circle cx={x(h.length - 1)} cy={y(vals[vals.length - 1])} r="4.5" fill="var(--acc)" stroke="#fff" strokeWidth="1.5" />
+          <g fontSize="10" fill="currentColor">
+            {h.map((p, i) => show(i) ? (
+              <text key={i} x={x(i)} y={y(p.score) - 9} textAnchor={i === 0 ? "start" : i === h.length - 1 ? "end" : "middle"}>{p.score}</text>
+            ) : null)}
+          </g>
+          <g fontSize="9" fill="currentColor" opacity=".55">
+            {h.map((p, i) => show(i) ? (
+              <text key={i} x={x(i)} y={146} textAnchor={i === 0 ? "start" : i === h.length - 1 ? "end" : "middle"}>{fmt(p.analyzed_at)}</text>
+            ) : null)}
+          </g>
+        </svg>
+      ) : (
+        <p className="lab" style={{ fontSize: 12, marginTop: 14, lineHeight: 1.5 }}>
+          {h.length === 1
+            ? `Primeira nota registrada: ${h[0].score}. O gráfico aparece a partir da segunda análise.`
+            : "O gráfico aparece depois das primeiras análises deste perfil. A atualização automática noturna também alimenta este histórico."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ProfileCardV2({ profile, fallbackTitle }: { profile: AuditProfile; fallbackTitle: string }) {
+  const title = profile.title || fallbackTitle;
+  const tk = { gridTemplateColumns: "22px 1fr", padding: "7px 0", fontSize: 12 } as const;
+  const ic = { color: "var(--acc)", display: "grid" } as const;
+  return (
+    <div className="g" style={{ padding: 0, overflow: "hidden" }}>
+      <div style={{ height: 120, background: profile.photoUrl ? `center/cover url(${profile.photoUrl})` : "linear-gradient(135deg,#14a394,#0a4f5c)" }} />
+      <div style={{ padding: "0 16px 16px" }}>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 10, marginTop: -26, flexWrap: "wrap" }}>
+          <Logo title={title} photoUrl={profile.photoUrl} size={56} style={{ borderWidth: 3, fontSize: 16 }} />
+          {profile.verified ? (
+            <span className="cp" style={{ marginBottom: 4 }}>✓ Verificado</span>
+          ) : (
+            <span className="cp w" style={{ marginBottom: 4 }}>Não verificado</span>
+          )}
+          {!profile.open && <span className="cp b" style={{ marginBottom: 4 }}>Fechado permanentemente</span>}
+        </div>
+        <div style={{ fontSize: 18, fontWeight: 500, marginTop: 8 }}>{title}</div>
+        {profile.rating > 0 && (
+          <div style={{ fontSize: 12.5, display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+            <b style={{ fontWeight: 500 }}>{profile.rating.toFixed(1).replace(".", ",")}</b>
+            <Stars rating={profile.rating} />
+            {profile.reviewCount > 0 && <span className="lab">({profile.reviewCount.toLocaleString("pt-BR")} avaliações)</span>}
+          </div>
+        )}
+        {profile.category && <div className="lab" style={{ fontSize: 11.5, marginTop: 3 }}>{profile.category}</div>}
+        {profile.secondaryCategories.length > 0 && (
+          <div style={{ marginTop: 5, display: "flex", flexWrap: "wrap", gap: 4 }}>
+            {profile.secondaryCategories.slice(0, 4).map((c) => <span key={c} className="au m">{c}</span>)}
+          </div>
+        )}
+        {(profile.searchUri || profile.mapsUri) && (
+          <div style={{ display: "flex", gap: 6, margin: "12px 0" }}>
+            {profile.searchUri && <a className="btn l" href={profile.searchUri} target="_blank" rel="noopener noreferrer" style={{ flex: 1, justifyContent: "center" }}>Ver na Pesquisa</a>}
+            {profile.mapsUri && <a className="btn l" href={profile.mapsUri} target="_blank" rel="noopener noreferrer" style={{ flex: 1, justifyContent: "center" }}>Ver no Maps</a>}
+          </div>
+        )}
+        {profile.address && <div className="tk" style={tk}><span style={ic}><IconPin /></span><span>{profile.address}</span></div>}
+        {profile.phone && <div className="tk" style={tk}><span style={ic}><IconPhone /></span><span>{profile.phone}</span></div>}
+        {profile.website && (
+          <div className="tk" style={tk}>
+            <span style={ic}><IconGlobe /></span>
+            <a href={profile.website} target="_blank" rel="noopener noreferrer" style={{ color: "var(--acc)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {profile.website.replace(/^https?:\/\//, "")}
+            </a>
+          </div>
+        )}
+        {profile.hoursCount > 0 && (
+          <div className="tk" style={tk}><span style={ic}><IconClock /></span><span>{profile.hoursCount} {profile.hoursCount === 1 ? "período de horário cadastrado" : "períodos de horário cadastrados"}</span></div>
+        )}
+        {profile.foundingDate && <div className="tk" style={tk}><span style={ic}><IconFlag /></span><span>Aberto desde {profile.foundingDate}</span></div>}
+        <div className="s3" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 10 }}>
+          <div className="s" style={{ display: "block" }}><span>Fotos</span><b>{profile.photoCount.toLocaleString("pt-BR")}</b></div>
+          <div className="s" style={{ display: "block" }}><span>Postagens</span><b>{profile.postCount.toLocaleString("pt-BR")}</b></div>
+        </div>
+        {profile.description && (
+          <>
+            <div className="lab" style={{ fontSize: 10.5, marginTop: 12 }}>Descrição</div>
+            <p style={{ fontSize: 12, lineHeight: 1.5, marginTop: 3, maxHeight: 130, overflowY: "auto", whiteSpace: "pre-line" }}>{profile.description}</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

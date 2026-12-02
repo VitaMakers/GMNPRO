@@ -1,0 +1,16 @@
+/* Financeiro (visual v2) — só o que o v2.css não cobre. */
+.v2 .fin input.in,.v2 .fin select.in{display:block;width:100%;font:inherit;font-size:13px;outline:0;min-height:40px}
+.v2 .fin input.in:focus,.v2 .fin select.in:focus{border-color:var(--acc)}
+.v2 .fin input.in::placeholder{color:var(--mut)}
+.v2 .fin .fscroll{overflow-x:auto}
+.v2 .fin .mini{padding:5px 9px;font-size:10.5px;cursor:pointer}
+.v2 .fin .lnk{color:var(--acc);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.v2 .fin .rb{text-decoration:none}
+.v2 .fin .empty{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 10px}
+.v2 .fin .nav{cursor:pointer;padding:0 4px;user-select:none}
+.v2 .fin .dd .pop{max-height:280px;overflow:auto}
+.v2 .fin .pi.on{color:var(--acc);font-weight:600}
+.v2 .fin .note{display:flex;gap:8px;align-items:center;font-size:11.5px;color:var(--mut);background:var(--sub);border-radius:12px;padding:8px 12px;margin-bottom:12px}
+.v2 .fin .err{color:#be123c;font-size:11.5px;margin-top:8px}
+.v2 .fin{--fr:#be123c;--fg:#15803d;--fa:#b45309}
+.v2.dk .fin{--fr:#fb7185;--fg:#4ade80;--fa:#fbbf24}

@@ -3,6 +3,9 @@ import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import DesempenhoDashboard from "@/components/DesempenhoDashboard";
+import ShellV2 from "@/components/v2/ShellV2";
+import DesempenhoV2 from "@/components/v2/DesempenhoV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Desempenho — GMN Profile" };
 
@@ -20,6 +23,28 @@ export default async function DesempenhoPage() {
   ]);
   if (!access.allowed) redirect("/assinar");
   const locations = (locsRes.data as { location_name: string; title: string | null }[]) ?? [];
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        {locations.length === 0 ? (
+          <>
+            <div className="ph">
+              <div>
+                <h2>Desempenho</h2>
+                <p>Resultados dos perfis no Google</p>
+              </div>
+            </div>
+            <div className="g" style={{ fontSize: 13 }}>
+              Conecte o Google e sincronize seus locais (em Agendamentos) para ver o desempenho.
+            </div>
+          </>
+        ) : (
+          <DesempenhoV2 locations={locations} isAgency={access.entitlements.isAgency} />
+        )}
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

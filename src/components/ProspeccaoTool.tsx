@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { PageHead } from "@/components/v2/ui";
+import ProspectTableV2 from "@/components/v2/ProspeccaoPipeline";
+import "@/components/v2/agency.css";
 
 interface Prospect {
   rank: number;
@@ -32,7 +35,7 @@ function toCsv(items: Prospect[]): string {
   return "﻿" + [head.map(esc).join(";"), ...rows].join("\r\n");
 }
 
-export default function ProspeccaoTool({ credits: initialCredits, cost }: { credits: number; cost: number }) {
+export default function ProspeccaoTool({ credits: initialCredits, cost, v2 }: { credits: number; cost: number; v2?: boolean }) {
   const [term, setTerm] = useState("");
   const [city, setCity] = useState("");
   const [credits, setCredits] = useState(initialCredits);
@@ -110,6 +113,102 @@ export default function ProspeccaoTool({ credits: initialCredits, cost }: { cred
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+
+  if (v2) {
+    const all = items ?? [];
+    const kpi = {
+      total: all.length,
+      semSite: all.filter((p) => !p.website).length,
+      poucas: all.filter((p) => (p.reviews ?? 0) < 20).length,
+      naoReiv: all.filter((p) => p.claimed === false).length,
+    };
+    const nFilters = (minRating > 0 ? 1 : 0) + (minReviews > 0 ? 1 : 0) + (site !== "all" ? 1 : 0) + (phoneOnly ? 1 : 0) + (unclaimedOnly ? 1 : 0);
+    const sel = { margin: 0, width: "auto", padding: "6px 8px", fontSize: 12, display: "inline-block" } as const;
+    return (
+      <div className="agx">
+        <PageHead title="Prospecção" sub="Encontre empresas de um segmento em uma cidade, com telefone, site e avaliações, e leve as melhores oportunidades para o Pipeline.">
+          <span className="dd" style={{ padding: "9px 14px", cursor: "default" }}>Créditos: <b style={{ fontWeight: 600 }}>{credits.toLocaleString("pt-BR")}</b></span>
+          <button type="button" className="btn l" onClick={exportCsv} disabled={filtered.length === 0}>Exportar lista{filtered.length > 0 ? ` (${filtered.length})` : ""}</button>
+        </PageHead>
+
+        <div className="g" style={{ marginBottom: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10, alignItems: "end" }}>
+            <label><span className="lab">Segmento</span><input className="in" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="ex.: imobiliária" onKeyDown={(e) => { if (e.key === "Enter" && canSearch && credits >= cost) setConfirming(true); }} /></label>
+            <label><span className="lab">Cidade</span><input className="in" value={city} onChange={(e) => setCity(e.target.value)} placeholder="ex.: Taubaté" onKeyDown={(e) => { if (e.key === "Enter" && canSearch && credits >= cost) setConfirming(true); }} /></label>
+            <button type="button" className="btn" style={{ justifyContent: "center", padding: "12px 15px" }} onClick={() => setConfirming(true)} disabled={!canSearch || credits < cost}>
+              {loading ? "Buscando…" : `Buscar · ${cost} créditos`}
+            </button>
+          </div>
+          <div className="lab" style={{ fontSize: 11, marginTop: 8 }}>
+            Cada busca traz até 100 empresas e usa {cost} créditos, cobrados só quando há resultado.
+            {credits < cost && <span className="err"> Saldo insuficiente para buscar.</span>}
+          </div>
+          {confirming && (
+            <div className="s" style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", border: "1.5px solid var(--acc2)" }}>
+              <span style={{ fontSize: 12.5, color: "var(--ink)" }}>Buscar <b style={{ display: "inline", fontSize: 12.5 }}>{term.trim()}</b> em <b style={{ display: "inline", fontSize: 12.5 }}>{city.trim()}</b>? Serão usados {cost} créditos.</span>
+              <button type="button" className="btn a sm" onClick={search}>Confirmar busca</button>
+              <button type="button" className="btn l sm" onClick={() => setConfirming(false)}>Cancelar</button>
+            </div>
+          )}
+          {error && <div className="err" style={{ marginTop: 8, fontSize: 12.5 }}>{error}</div>}
+        </div>
+
+        {items && items.length > 0 && (
+          <div className="row c4">
+            <div className="g kv"><span className="lab">Encontrados</span><b>{kpi.total}</b></div>
+            <div className="g kv"><span className="lab">Sem site</span><b>{kpi.semSite}</b></div>
+            <div className="g kv"><span className="lab">Menos de 20 avaliações</span><b>{kpi.poucas}</b></div>
+            <div className="g kv accb"><span className="lab" style={{ color: "rgba(255,255,255,.8)" }}>Perfil não reivindicado</span><b>{kpi.naoReiv}</b></div>
+          </div>
+        )}
+
+        {!items && !loading && (
+          <div className="g" style={{ textAlign: "center", padding: "34px 18px" }}>
+            <b style={{ fontSize: 14, fontWeight: 500 }}>Nenhuma busca ainda</b>
+            <div className="lab" style={{ fontSize: 12, marginTop: 4 }}>Informe o segmento e a cidade. A lista aparece aqui, pronta para filtrar, exportar e mandar para o Pipeline.</div>
+          </div>
+        )}
+
+        {items && (
+          <div className="g">
+            {items.length === 0 ? (
+              <div className="lab" style={{ fontSize: 12.5 }}>Nenhuma empresa encontrada para <b style={{ color: "var(--ink)" }}>{searched?.term}</b> em <b style={{ color: "var(--ink)" }}>{searched?.city}</b>. Nenhum crédito foi cobrado. Tente outro termo ou confira o nome da cidade.</div>
+            ) : (
+              <>
+                <div className="hd" style={{ flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                  <b style={{ fontSize: 13.5, fontWeight: 500 }}>{filtered.length} de {items.length} empresas · {searched?.term} em {searched?.city}</b>
+                  {nFilters > 0 && <span className="cp w" style={{ cursor: "pointer" }} role="button" onClick={() => { setMinRating(0); setMinReviews(0); setSite("all"); setPhoneOnly(false); setUnclaimedOnly(false); }}>{nFilters} {nFilters > 1 ? "filtros ativos" : "filtro ativo"} · limpar</span>}
+                </div>
+                <div className="s" style={{ display: "flex", gap: "8px 16px", alignItems: "center", flexWrap: "wrap", marginBottom: 10, fontSize: 12, color: "var(--ink)" }}>
+                  <label style={{ display: "flex", gap: 6, alignItems: "center" }}>Nota mínima
+                    <select className="in" style={sel} value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}>
+                      <option value={0}>qualquer</option><option value={3}>3,0+</option><option value={4}>4,0+</option><option value={4.5}>4,5+</option>
+                    </select>
+                  </label>
+                  <label style={{ display: "flex", gap: 6, alignItems: "center" }}>Avaliações
+                    <select className="in" style={sel} value={minReviews} onChange={(e) => setMinReviews(Number(e.target.value))}>
+                      <option value={0}>qualquer</option><option value={10}>10+</option><option value={50}>50+</option><option value={100}>100+</option>
+                    </select>
+                  </label>
+                  <label style={{ display: "flex", gap: 6, alignItems: "center" }}>Site
+                    <select className="in" style={sel} value={site} onChange={(e) => setSite(e.target.value as "all" | "with" | "without")}>
+                      <option value="all">tanto faz</option><option value="with">com site</option><option value="without">sem site</option>
+                    </select>
+                  </label>
+                  <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}><span className={`sw${phoneOnly ? "" : " off"}`} role="switch" aria-checked={phoneOnly} onClick={() => setPhoneOnly(!phoneOnly)} />Só com telefone</label>
+                  <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}><span className={`sw${unclaimedOnly ? "" : " off"}`} role="switch" aria-checked={unclaimedOnly} onClick={() => setUnclaimedOnly(!unclaimedOnly)} />Só perfil não reivindicado</label>
+                </div>
+                <ProspectTableV2 items={filtered} />
+                {filtered.length === 0 && <div className="lab" style={{ fontSize: 12.5, marginTop: 10 }}>Nenhuma empresa passa nos filtros escolhidos.</div>}
+                <div className="lab" style={{ fontSize: 10.5, marginTop: 10, lineHeight: 1.5 }}>Dados públicos da ficha no Google Maps. E-mail não aparece porque o Google Maps não mostra. &ldquo;Pré-análise&rdquo; abre a análise dessa empresa e conta no seu limite mensal de pré-análises.</div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
   }
 
   const input = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand";

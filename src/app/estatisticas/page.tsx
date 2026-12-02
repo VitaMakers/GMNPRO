@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
+import EstatisticasV2 from "@/components/v2/EstatisticasV2";
 
 export const metadata = { title: "Estatísticas de Uso — GMN Profile" };
 
@@ -37,6 +40,14 @@ export default async function EstatisticasPage() {
     ["Saúde média", avg != null ? String(avg) : "—"],
     ["Em boa saúde (80+)", String(scored.filter((s) => s.score >= 80).length)],
   ];
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <EstatisticasV2 total={locations.length} analyzed={latest.size} avg={avg} scores={scored.map((s) => s.score)} rows={rows} />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

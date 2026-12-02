@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function AdminGrantButton({ userId, granted }: { userId: string; granted: boolean }) {
+export default function AdminGrantButton({ userId, granted, v2 = false }: { userId: string; granted: boolean; v2?: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -19,6 +19,14 @@ export default function AdminGrantButton({ userId, granted }: { userId: string; 
     } finally {
       setLoading(false);
     }
+  }
+
+  if (v2) {
+    return (
+      <button type="button" onClick={toggle} disabled={loading} className="btn l" style={{ padding: "6px 9px", cursor: "pointer", opacity: loading ? 0.6 : 1, ...(granted ? { color: "var(--red)" } : {}) }}>
+        {loading ? "…" : granted ? "Remover grátis" : "Liberar grátis"}
+      </button>
+    );
   }
 
   return (

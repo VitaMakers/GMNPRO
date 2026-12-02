@@ -3,6 +3,9 @@ import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import ProtectionTool from "@/components/ProtectionTool";
+import ProtectionV2 from "@/components/v2/ProtectionV2";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Proteção do Perfil — GMN Profile" };
 
@@ -15,6 +18,14 @@ export default async function ProtecaoPage() {
 
   const access = await getAccess(supabase, user.id, user.email, { meta: user.user_metadata });
   if (!access.allowed) redirect("/assinar");
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <ProtectionV2 />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

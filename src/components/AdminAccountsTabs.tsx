@@ -6,6 +6,7 @@ import AdminTierSelect from "@/components/AdminTierSelect";
 import AdminFoundingButton from "@/components/AdminFoundingButton";
 import AdminAffiliateButton from "@/components/AdminAffiliateButton";
 import AdminDeleteButton from "@/components/AdminDeleteButton";
+import { Seg } from "@/components/v2/ui";
 
 export interface AccountRow {
   userId: string;
@@ -38,10 +39,12 @@ export default function AdminAccountsTabs({
   ativos,
   teste,
   expirados,
+  v2 = false,
 }: {
   ativos: AccountRow[];
   teste: AccountRow[];
   expirados: AccountRow[];
+  v2?: boolean;
 }) {
   const [tab, setTab] = useState<TabKey>("ativos");
 
@@ -51,6 +54,92 @@ export default function AdminAccountsTabs({
     { key: "expirados", label: "Testes expirados", rows: expirados, activeClass: "bg-red-500 text-white" },
   ];
   const current = tabs.find((t) => t.key === tab) ?? tabs[0];
+
+  if (v2) {
+    const cor = (c: string) =>
+      c.startsWith("Assinante")
+        ? "var(--acc)"
+        : c.startsWith("Liberado")
+          ? "#0ea5e9"
+          : c.startsWith("Em teste") || c.startsWith("Assinou")
+            ? "var(--amber)"
+            : "var(--red)";
+    return (
+      <>
+        <div className="hd" style={{ gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h3>Todas as contas</h3>
+            <div className="lab" style={{ fontSize: 10.5 }}>Clique num botão para ver cada grupo</div>
+          </div>
+          <Seg<TabKey>
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "ativos", label: `Clientes ativos · ${ativos.length}` },
+              { value: "teste", label: `Em teste · ${teste.length}` },
+              { value: "expirados", label: `Testes expirados · ${expirados.length}` },
+            ]}
+          />
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ marginTop: 4, minWidth: 860 }}>
+            <thead>
+              <tr>
+                <th>E-mail</th>
+                <th>Contato (WhatsApp)</th>
+                <th>Situação</th>
+                <th>Plano</th>
+                <th>Valor/mês</th>
+                <th>Cadastro</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {current.rows.map((r) => (
+                <tr key={r.userId}>
+                  <td><b>{r.email || "—"}</b></td>
+                  <td>
+                    {r.phone ? (
+                      <a href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" style={{ color: "var(--acc)" }}>
+                        {r.phone}
+                      </a>
+                    ) : (
+                      <span style={{ color: "var(--mut)" }}>—</span>
+                    )}
+                  </td>
+                  <td>
+                    <span style={{ color: cor(r.categoria), fontWeight: 600 }}>{r.categoria}</span>
+                    {r.deletionInDays !== null && (
+                      <span style={{ display: "block", fontSize: 10.5, color: "var(--red)" }}>
+                        exclui em {r.deletionInDays} dia{r.deletionInDays === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  </td>
+                  <td>{r.plano ?? "—"}</td>
+                  <td>{r.valor ? brl(r.valor) : "—"}</td>
+                  <td>{dt(r.created)}</td>
+                  <td>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5, minWidth: 250, maxWidth: 480 }}>
+                      {!r.isAdmin && <AdminTierSelect v2 userId={r.userId} tier={r.tier} />}
+                      {!r.isAdmin && <AdminFoundingButton v2 userId={r.userId} />}
+                      {!r.isAdmin && <AdminAffiliateButton v2 userId={r.userId} email={r.email} />}
+                      <AdminGrantButton v2 userId={r.userId} granted={r.manual} />
+                      {!r.isAdmin && <AdminDeleteButton v2 userId={r.userId} email={r.email} />}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {current.rows.length === 0 && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", padding: "24px 4px", color: "var(--mut)" }}>Nenhuma conta aqui.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

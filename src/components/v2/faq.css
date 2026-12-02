@@ -1,0 +1,5 @@
+/* Lista de perguntas que abre e fecha — visual novo. */
+.v2 .fq{cursor:pointer;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;font-family:inherit;color:inherit}
+.v2 .fq .rb{transition:transform .2s}
+.v2 .fq.op .rb{transform:rotate(45deg)}
+.v2 .fq-a{font-size:12px;line-height:1.6;color:var(--mut);padding:0 44px 12px 0}

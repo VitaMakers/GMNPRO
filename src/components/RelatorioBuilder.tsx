@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import dynamic from "next/dynamic";
 import { rankingMetrics, RANKING_GLOSSARY, competitorTable } from "@/lib/rankingMetrics";
+import Link from "next/link";
+import { PageHead, Seg } from "@/components/v2/ui";
+import { ProfileChip } from "@/components/v2/ShellV2";
+import { setActiveProfile, useActiveProfile } from "@/lib/profileStore";
+import "@/components/v2/tools3.css";
 
 const ReportMaps = dynamic(() => import("@/components/ReportMaps"), { ssr: false });
 const PerfilGoogle = dynamic(() => import("@/components/PerfilGoogle"), { ssr: false });
@@ -116,9 +121,16 @@ export interface ShareConfig {
   ai?: AI | null;
 }
 
-export default function RelatorioBuilder({ locations, initialBranding, share }: { locations: Loc[]; initialBranding: Branding; share?: { token: string; code?: string; config: ShareConfig } }) {
+export default function RelatorioBuilder({ locations, initialBranding, share, v2 }: { locations: Loc[]; initialBranding: Branding; share?: { token: string; code?: string; config: ShareConfig }; v2?: boolean }) {
   const cfg = share?.config;
   const [loc, setLoc] = useState(locations[0]?.location_name ?? "");
+  // Visual v2: o relatório segue o perfil escolhido no seletor do topo.
+  const activeProfile = useActiveProfile();
+  useEffect(() => {
+    if (!v2 || share || !activeProfile) return;
+    if (locations.some((l) => l.location_name === activeProfile)) setLoc(activeProfile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v2, activeProfile]);
   const activeTitle = locations.find((l) => l.location_name === loc)?.title ?? "seu perfil";
 
   // Período do Desempenho
@@ -335,183 +347,7 @@ export default function RelatorioBuilder({ locations, initialBranding, share }: 
             : "últimos 6 meses";
   const anyOn = Object.values(sec).some(Boolean);
 
-  return (
-    <div className={share ? "mx-auto max-w-4xl" : "grid gap-5 lg:grid-cols-[340px_1fr] lg:items-start"}>
-      {/* ---------- Painel (não imprime) ---------- */}
-      <div className={`space-y-4 print:hidden ${share ? "hidden" : ""}`}>
-        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
-          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Perfil do relatório</p>
-          <select value={loc} onChange={(e) => setLoc(e.target.value)} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand">
-            {locations.map((l) => <option key={l.location_name} value={l.location_name}>{l.title ?? l.location_name}</option>)}
-          </select>
-          <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-muted">Período (Desempenho)</p>
-          <div className="flex flex-wrap gap-1.5">
-            {(["30", "60", "90", "180", "custom"] as const).map((k) => (
-              <button key={k} onClick={() => setPeriod(k)} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${period === k ? "bg-brand text-white" : "border border-border text-muted hover:bg-surface-2"}`}>
-                {k === "30" ? "30 dias" : k === "60" ? "60 dias" : k === "90" ? "90 dias" : k === "180" ? "6 meses" : "Personalizado"}
-              </button>
-            ))}
-          </div>
-          {period === "custom" && (
-            <div className="mt-3 flex items-center gap-2">
-              <input type="month" value={cStart} onChange={(e) => setCStart(e.target.value)} className="rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-xs outline-none focus:border-brand" />
-              <span className="text-muted">–</span>
-              <input type="month" value={cEnd} onChange={(e) => setCEnd(e.target.value)} className="rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-xs outline-none focus:border-brand" />
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
-          <p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">Sua marca</p>
-          <div className="mb-3 flex items-center gap-3">
-            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-surface-2 text-[10px] text-muted">
-              {logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoUrl} alt="" className="h-full w-full object-contain" />
-              ) : ("Logo")}
-            </span>
-            <div>
-              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold transition hover:bg-surface-2 disabled:opacity-60">
-                {uploading ? "Enviando…" : logoUrl ? "Trocar logo" : "Enviar logo"}
-              </button>
-              <input ref={fileRef} type="file" accept="image/*" onChange={onLogo} className="hidden" />
-              <p className="mt-1 text-[11px] text-muted">PNG/JPG, fundo transparente fica melhor.</p>
-            </div>
-          </div>
-          <label className="block">
-            <span className="text-[11px] font-semibold text-muted">Nome da agência</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sua agência" className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
-          </label>
-          <label className="mt-2 block">
-            <span className="text-[11px] font-semibold text-muted">Cor da marca</span>
-            <span className="mt-1 flex items-center gap-2">
-              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-10 rounded-lg border border-border bg-white p-0.5" />
-              <input value={color} onChange={(e) => setColor(e.target.value)} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
-            </span>
-          </label>
-          <label className="mt-2 block">
-            <span className="text-[11px] font-semibold text-muted">Telefone / WhatsApp</span>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
-          </label>
-          <label className="mt-2 block">
-            <span className="text-[11px] font-semibold text-muted">Site</span>
-            <input value={site} onChange={(e) => setSite(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
-          </label>
-          <div className="mt-3 flex items-center gap-3">
-            <button onClick={() => saveBrand()} disabled={savingBrand} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
-              {savingBrand ? "Salvando…" : "Salvar marca"}
-            </button>
-            {brandMsg && <span className="text-xs text-brand-2">{brandMsg}</span>}
-          </div>
-        </div>
-
-        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Seções do relatório</p>
-          <p className="mb-2 text-[11px] text-muted">Clique na seção para escolher item a item o que aparece.</p>
-          {SECTIONS.map(({ key, label, subs, editable }) => {
-            const open = expanded === key;
-            const hasSubs = subs.length > 0;
-            return (
-              <div key={key} className="border-b border-border/60 py-2 last:border-0">
-                <div className="flex items-center justify-between gap-3">
-                  <button onClick={() => hasSubs && setExpanded(open ? null : key)} className={`flex items-center gap-1.5 text-sm font-medium ${hasSubs ? "" : "cursor-default"}`}>
-                    {hasSubs ? (
-                      <svg viewBox="0 0 24 24" className={`h-4 w-4 text-muted transition-transform ${open ? "rotate-90" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 6l6 6-6 6" /></svg>
-                    ) : <span className="inline-block w-4" />}
-                    {label}
-                  </button>
-                  <input type="checkbox" checked={sec[key]} onChange={() => setSec((s) => ({ ...s, [key]: !s[key] }))} className="h-5 w-5 accent-brand-2" />
-                </div>
-                {hasSubs && open && (
-                  <div className={`mt-2 space-y-1 pl-6 ${sec[key] ? "" : "pointer-events-none opacity-40"}`}>
-                    {subs.map((x) => (
-                      <label key={x.key} className="flex cursor-pointer items-center justify-between gap-3 text-xs">
-                        <span className="text-muted">{x.label}</span>
-                        <input type="checkbox" checked={sub[`${key}.${x.key}`] ?? true} onChange={() => setSub((s) => ({ ...s, [`${key}.${x.key}`]: !(s[`${key}.${x.key}`] ?? true) }))} className="h-4 w-4 accent-brand-2" />
-                      </label>
-                    ))}
-                  </div>
-                )}
-                {editable && sec[key] && (
-                  <textarea value={txt[key] ?? ""} onChange={(e) => setTxt((t) => ({ ...t, [key]: e.target.value }))} placeholder={editable} rows={3} className="mt-2 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
-                )}
-              </div>
-            );
-          })}
-          <div className="mt-4">
-            <button onClick={() => window.print()} className="w-full rounded-lg bg-brand-2 px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">
-              Baixar PDF
-            </button>
-            <p className="mt-2 text-[11px] text-muted">Abre a impressão — escolha &ldquo;Salvar como PDF&rdquo;.</p>
-          </div>
-        </div>
-
-        {/* Compartilhar e enviar */}
-        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
-          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Compartilhar e enviar</p>
-          <p className="mb-3 text-[11px] text-muted">Gere um link para o cliente ou envie o relatório por e-mail.</p>
-
-          {/* Link do cliente */}
-          <label className="text-xs font-medium text-muted">Código de acesso (opcional)</label>
-          <input
-            value={shareCode}
-            onChange={(e) => setShareCode(e.target.value)}
-            placeholder="ex.: 4821 — deixe vazio para link aberto"
-            className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand"
-          />
-          <button onClick={doShare} disabled={shareBusy || !loc} className="mt-2 w-full rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
-            {shareBusy ? "Gerando…" : "Gerar link do cliente"}
-          </button>
-          {shareUrl && (
-            <div className="mt-2 rounded-lg border border-border bg-surface-2 p-2">
-              <p className="break-all text-[11px] text-foreground">{shareUrl}</p>
-              <div className="mt-1 flex items-center gap-3">
-                <button onClick={() => { navigator.clipboard?.writeText(shareUrl); setShareMsg("Link copiado!"); }} className="text-[11px] font-medium text-brand hover:underline">Copiar link</button>
-                <a href={shareUrl} target="_blank" rel="noreferrer" className="text-[11px] font-medium text-brand hover:underline">Abrir</a>
-                {shareCode.trim() && <span className="text-[11px] text-muted">código: <strong className="text-foreground">{shareCode.trim()}</strong></span>}
-              </div>
-            </div>
-          )}
-          {shareMsg && <p className="mt-1 text-[11px] text-brand-2">{shareMsg}</p>}
-
-          {/* E-mail */}
-          <div className="mt-4 border-t border-border/60 pt-3">
-            <label className="text-xs font-medium text-muted">Enviar por e-mail (vários separados por vírgula)</label>
-            <input
-              value={emailTo}
-              onChange={(e) => setEmailTo(e.target.value)}
-              placeholder="cliente@empresa.com, financeiro@empresa.com"
-              className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand"
-            />
-            <textarea
-              value={emailNote}
-              onChange={(e) => setEmailNote(e.target.value)}
-              placeholder="Mensagem (opcional) que vai no corpo do e-mail…"
-              rows={2}
-              className="mt-2 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand"
-            />
-            <div className="mt-2 flex items-center gap-2">
-              <span className="text-xs text-muted">Frequência:</span>
-              {([["once", "Só agora"], ["biweekly", "Quinzenal"], ["monthly", "Mensal"]] as const).map(([v, l]) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setEmailFreq(v)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${emailFreq === v ? "border-brand bg-brand text-white" : "border-border hover:bg-surface-2"}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-            <button onClick={doEmail} disabled={emailBusy || !loc} className="mt-2 w-full rounded-lg bg-brand-2 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
-              {emailBusy ? "Enviando…" : emailFreq === "once" ? "Enviar agora" : "Enviar e agendar"}
-            </button>
-            {emailMsg && <p className="mt-1 text-[11px] text-brand-2">{emailMsg}</p>}
-          </div>
-        </div>
-      </div>
-
-      {/* ---------- Prévia (imprime) ---------- */}
+  const previewEl = (
       <div id="relatorio-print" className="overflow-hidden rounded-3xl border border-border bg-white card-soft print:rounded-none print:border-0 print:shadow-none" style={{ ["--accent" as string]: color }}>
         {/* Cabeçalho com a marca */}
         <div className="flex items-center gap-4 p-6 text-white" style={{ background: color }}>
@@ -1027,6 +863,333 @@ export default function RelatorioBuilder({ locations, initialBranding, share }: 
           <span>Gerado por GMN Profile</span>
         </div>
       </div>
+  );
+
+  if (v2 && !share) {
+    const pill = (on: boolean) => `t3pill${on ? " on" : ""}`;
+    return (
+      <div className="t3print-root">
+        <PageHead title="Relatório" titleExtra={<ProfileChip />} sub="Monte o relatório com a sua marca e envie ao cliente. Marque o que deve aparecer: a prévia monta ao vivo." />
+        <div className="row t3grid" style={{ gridTemplateColumns: "340px 1fr", alignItems: "start" }}>
+          <div>
+            <div className="g" style={{ marginBottom: 14 }}>
+              <span className="rlb">Perfil do relatório</span>
+              {locations.length > 0 ? (
+                <select className="in" value={loc} onChange={(e) => { setLoc(e.target.value); setActiveProfile(e.target.value); }}>
+                  {locations.map((l) => <option key={l.location_name} value={l.location_name}>{l.title ?? l.location_name}</option>)}
+                </select>
+              ) : (
+                <div className="lab" style={{ marginTop: 6 }}>Nenhum perfil conectado ainda. <Link href="/locais" style={{ color: "var(--acc)" }}>Conectar um perfil</Link></div>
+              )}
+              <span className="rlb" style={{ marginTop: 14 }}>Período (Desempenho)</span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
+                {(["30", "60", "90", "180", "custom"] as const).map((k) => (
+                  <button key={k} type="button" className={pill(period === k)} onClick={() => setPeriod(k)}>
+                    {k === "30" ? "30 dias" : k === "60" ? "60 dias" : k === "90" ? "90 dias" : k === "180" ? "6 meses" : "Personalizado"}
+                  </button>
+                ))}
+              </div>
+              {period === "custom" && (
+                <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 8 }}>
+                  <input className="in" type="month" value={cStart} onChange={(e) => setCStart(e.target.value)} style={{ margin: 0, flex: 1, fontSize: 12 }} />
+                  <span className="lab">–</span>
+                  <input className="in" type="month" value={cEnd} onChange={(e) => setCEnd(e.target.value)} style={{ margin: 0, flex: 1, fontSize: 12 }} />
+                </div>
+              )}
+            </div>
+
+            <div className="g" style={{ marginBottom: 14 }}>
+              <span className="rlb">Sua marca</span>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 8 }}>
+                <span style={{ width: 58, height: 58, flex: "none", borderRadius: 12, border: logoUrl ? "1px solid var(--line)" : "1.5px dashed var(--mut)", display: "grid", placeItems: "center", fontSize: 10, color: "var(--mut)", overflow: "hidden", background: logoUrl ? "#fff" : undefined }}>
+                  {logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={logoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                  ) : "Logo"}
+                </span>
+                <div>
+                  <button className="btn l" style={{ padding: "7px 12px", fontSize: 11.5 }} onClick={() => fileRef.current?.click()} disabled={uploading}>
+                    {uploading ? "Enviando…" : logoUrl ? "Trocar logo" : "Enviar logo"}
+                  </button>
+                  <input ref={fileRef} type="file" accept="image/*" onChange={onLogo} style={{ display: "none" }} />
+                  <div className="lab" style={{ fontSize: 10.5, marginTop: 4 }}>PNG/JPG, fundo transparente fica melhor.</div>
+                </div>
+              </div>
+              <span className="fd">Nome da agência</span>
+              <input className="in" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sua agência" />
+              <span className="fd">Cor da marca</span>
+              <div style={{ display: "flex", gap: 6, marginTop: 5 }}>
+                <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label="Cor da marca" style={{ width: 38, height: 40, flex: "none", borderRadius: 10, border: "1px solid var(--line)", padding: 2, background: "transparent", cursor: "pointer" }} />
+                <input className="in" value={color} onChange={(e) => setColor(e.target.value)} style={{ margin: 0, flex: 1 }} />
+              </div>
+              <span className="fd">Telefone / WhatsApp</span>
+              <input className="in" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <span className="fd">Site</span>
+              <input className="in" value={site} onChange={(e) => setSite(e.target.value)} />
+              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 12 }}>
+                <button className="bd" style={{ background: "var(--acc)" }} onClick={() => saveBrand()} disabled={savingBrand}>{savingBrand ? "Salvando…" : "Salvar marca"}</button>
+                {brandMsg && <span style={{ fontSize: 11.5, color: "var(--acc)" }}>{brandMsg}</span>}
+              </div>
+            </div>
+
+            <div className="g" style={{ marginBottom: 14 }}>
+              <span className="rlb">Seções do relatório</span>
+              <div className="lab" style={{ fontSize: 10.5, margin: "3px 0 4px" }}>Clique na seção para escolher item a item o que aparece.</div>
+              <div>
+                {SECTIONS.map(({ key, label, subs, editable }) => {
+                  const open = expanded === key;
+                  const hasSubs = subs.length > 0;
+                  const clean = label.slice(label.indexOf(" ") + 1); // sem o emoji do início
+                  return (
+                    <div key={key} style={{ borderTop: "1px solid var(--line)", padding: "7px 0" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <span onClick={() => hasSubs && setExpanded(open ? null : key)} role={hasSubs ? "button" : undefined} tabIndex={hasSubs ? 0 : undefined} onKeyDown={(e) => { if (hasSubs && e.key === "Enter") setExpanded(open ? null : key); }} style={{ fontSize: 12.5, cursor: hasSubs ? "pointer" : undefined }}>
+                          <span style={{ display: "inline-block", width: 12, color: "var(--mut)", transition: "transform .2s", transform: open ? "rotate(90deg)" : undefined }}>{hasSubs ? "›" : ""}</span>{" "}
+                          {clean}
+                        </span>
+                        <span className={`ck${sec[key] ? " dn" : ""}`} role="checkbox" aria-checked={sec[key]} aria-label={clean} tabIndex={0} onClick={() => setSec((s) => ({ ...s, [key]: !s[key] }))} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSec((s) => ({ ...s, [key]: !s[key] })); } }} style={{ borderRadius: 5, flex: "none" }} />
+                      </div>
+                      {hasSubs && open && (
+                        <div style={{ padding: "4px 0 0 18px", ...(sec[key] ? {} : { opacity: 0.4, pointerEvents: "none" as const }) }}>
+                          {subs.map((x) => {
+                            const on = sub[`${key}.${x.key}`] ?? true;
+                            const flip = () => setSub((s) => ({ ...s, [`${key}.${x.key}`]: !(s[`${key}.${x.key}`] ?? true) }));
+                            return (
+                              <div key={x.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11.5, color: "var(--mut)", padding: "3px 0" }}>
+                                <span>{x.label}</span>
+                                <span className={`ck${on ? " dn" : ""}`} role="checkbox" aria-checked={on} aria-label={x.label} tabIndex={0} onClick={flip} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); } }} style={{ width: 15, height: 15, borderRadius: 4, flex: "none" }} />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {editable && sec[key] && (
+                        <textarea className="in" value={txt[key] ?? ""} onChange={(e) => setTxt((t) => ({ ...t, [key]: e.target.value }))} placeholder={editable} rows={3} style={{ fontSize: 11.5, lineHeight: 1.45 }} />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <button className="bd" onClick={() => window.print()} style={{ marginTop: 12, width: "100%", justifyContent: "center", background: "var(--acc)" }}>Baixar PDF</button>
+              <div className="lab" style={{ fontSize: 10.5, marginTop: 5 }}>Abre a impressão: escolha &ldquo;Salvar como PDF&rdquo;.</div>
+            </div>
+
+            <div className="g">
+              <span className="rlb">Compartilhar e enviar</span>
+              <div className="lab" style={{ fontSize: 10.5, marginTop: 3 }}>Gere um link para o cliente ou envie o relatório por e-mail.</div>
+              <span className="fd">Código de acesso (opcional)</span>
+              <input className="in" value={shareCode} onChange={(e) => setShareCode(e.target.value)} placeholder="ex.: 4821 (vazio = link aberto)" />
+              <button className="bd" onClick={doShare} disabled={shareBusy || !loc} style={{ marginTop: 8, width: "100%", justifyContent: "center" }}>{shareBusy ? "Gerando…" : "Gerar link do cliente"}</button>
+              {shareUrl && (
+                <div className="s" style={{ marginTop: 8, fontSize: 11 }}>
+                  <div style={{ color: "var(--ink)", wordBreak: "break-all" }}>{shareUrl}</div>
+                  <span role="button" tabIndex={0} style={{ color: "var(--acc)", cursor: "pointer" }} onClick={() => { navigator.clipboard?.writeText(shareUrl); setShareMsg("Link copiado!"); }}>Copiar link</span>
+                  {" · "}
+                  <a href={shareUrl} target="_blank" rel="noreferrer" style={{ color: "var(--acc)", fontSize: 10.5 }}>Abrir</a>
+                  {shareCode.trim() && <>{" · "}<span>código: <b style={{ display: "inline", fontSize: 11 }}>{shareCode.trim()}</b></span></>}
+                </div>
+              )}
+              {shareMsg && <div className="t3msg">{shareMsg}</div>}
+
+              <div style={{ borderTop: "1px solid var(--line)", marginTop: 12, paddingTop: 10 }}>
+                <span className="fd" style={{ marginTop: 0 }}>Enviar por e-mail (vários separados por vírgula)</span>
+                <input className="in" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="cliente@empresa.com, financeiro@empresa.com" />
+                <textarea className="in" value={emailNote} onChange={(e) => setEmailNote(e.target.value)} placeholder="Mensagem (opcional) que vai no corpo do e-mail…" rows={2} />
+                <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
+                  <span className="lab" style={{ fontSize: 11.5 }}>Frequência:</span>
+                  <Seg value={emailFreq} onChange={setEmailFreq} options={[{ value: "once", label: "Só agora" }, { value: "biweekly", label: "Quinzenal" }, { value: "monthly", label: "Mensal" }]} />
+                </div>
+                <button className="bd" onClick={doEmail} disabled={emailBusy || !loc} style={{ marginTop: 8, width: "100%", justifyContent: "center", background: "var(--acc)" }}>
+                  {emailBusy ? "Enviando…" : emailFreq === "once" ? "Enviar agora" : "Enviar e agendar"}
+                </button>
+                {emailMsg && <div className="t3msg">{emailMsg}</div>}
+              </div>
+            </div>
+          </div>
+
+          <div className="t3sheet t3print">{previewEl}</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={share ? "mx-auto max-w-4xl" : "grid gap-5 lg:grid-cols-[340px_1fr] lg:items-start"}>
+      {/* ---------- Painel (não imprime) ---------- */}
+      <div className={`space-y-4 print:hidden ${share ? "hidden" : ""}`}>
+        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
+          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Perfil do relatório</p>
+          <select value={loc} onChange={(e) => setLoc(e.target.value)} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand">
+            {locations.map((l) => <option key={l.location_name} value={l.location_name}>{l.title ?? l.location_name}</option>)}
+          </select>
+          <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-muted">Período (Desempenho)</p>
+          <div className="flex flex-wrap gap-1.5">
+            {(["30", "60", "90", "180", "custom"] as const).map((k) => (
+              <button key={k} onClick={() => setPeriod(k)} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${period === k ? "bg-brand text-white" : "border border-border text-muted hover:bg-surface-2"}`}>
+                {k === "30" ? "30 dias" : k === "60" ? "60 dias" : k === "90" ? "90 dias" : k === "180" ? "6 meses" : "Personalizado"}
+              </button>
+            ))}
+          </div>
+          {period === "custom" && (
+            <div className="mt-3 flex items-center gap-2">
+              <input type="month" value={cStart} onChange={(e) => setCStart(e.target.value)} className="rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-xs outline-none focus:border-brand" />
+              <span className="text-muted">–</span>
+              <input type="month" value={cEnd} onChange={(e) => setCEnd(e.target.value)} className="rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-xs outline-none focus:border-brand" />
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
+          <p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">Sua marca</p>
+          <div className="mb-3 flex items-center gap-3">
+            <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-surface-2 text-[10px] text-muted">
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl} alt="" className="h-full w-full object-contain" />
+              ) : ("Logo")}
+            </span>
+            <div>
+              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold transition hover:bg-surface-2 disabled:opacity-60">
+                {uploading ? "Enviando…" : logoUrl ? "Trocar logo" : "Enviar logo"}
+              </button>
+              <input ref={fileRef} type="file" accept="image/*" onChange={onLogo} className="hidden" />
+              <p className="mt-1 text-[11px] text-muted">PNG/JPG, fundo transparente fica melhor.</p>
+            </div>
+          </div>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-muted">Nome da agência</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sua agência" className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
+          </label>
+          <label className="mt-2 block">
+            <span className="text-[11px] font-semibold text-muted">Cor da marca</span>
+            <span className="mt-1 flex items-center gap-2">
+              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-10 rounded-lg border border-border bg-white p-0.5" />
+              <input value={color} onChange={(e) => setColor(e.target.value)} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
+            </span>
+          </label>
+          <label className="mt-2 block">
+            <span className="text-[11px] font-semibold text-muted">Telefone / WhatsApp</span>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
+          </label>
+          <label className="mt-2 block">
+            <span className="text-[11px] font-semibold text-muted">Site</span>
+            <input value={site} onChange={(e) => setSite(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
+          </label>
+          <div className="mt-3 flex items-center gap-3">
+            <button onClick={() => saveBrand()} disabled={savingBrand} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
+              {savingBrand ? "Salvando…" : "Salvar marca"}
+            </button>
+            {brandMsg && <span className="text-xs text-brand-2">{brandMsg}</span>}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Seções do relatório</p>
+          <p className="mb-2 text-[11px] text-muted">Clique na seção para escolher item a item o que aparece.</p>
+          {SECTIONS.map(({ key, label, subs, editable }) => {
+            const open = expanded === key;
+            const hasSubs = subs.length > 0;
+            return (
+              <div key={key} className="border-b border-border/60 py-2 last:border-0">
+                <div className="flex items-center justify-between gap-3">
+                  <button onClick={() => hasSubs && setExpanded(open ? null : key)} className={`flex items-center gap-1.5 text-sm font-medium ${hasSubs ? "" : "cursor-default"}`}>
+                    {hasSubs ? (
+                      <svg viewBox="0 0 24 24" className={`h-4 w-4 text-muted transition-transform ${open ? "rotate-90" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 6l6 6-6 6" /></svg>
+                    ) : <span className="inline-block w-4" />}
+                    {label}
+                  </button>
+                  <input type="checkbox" checked={sec[key]} onChange={() => setSec((s) => ({ ...s, [key]: !s[key] }))} className="h-5 w-5 accent-brand-2" />
+                </div>
+                {hasSubs && open && (
+                  <div className={`mt-2 space-y-1 pl-6 ${sec[key] ? "" : "pointer-events-none opacity-40"}`}>
+                    {subs.map((x) => (
+                      <label key={x.key} className="flex cursor-pointer items-center justify-between gap-3 text-xs">
+                        <span className="text-muted">{x.label}</span>
+                        <input type="checkbox" checked={sub[`${key}.${x.key}`] ?? true} onChange={() => setSub((s) => ({ ...s, [`${key}.${x.key}`]: !(s[`${key}.${x.key}`] ?? true) }))} className="h-4 w-4 accent-brand-2" />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {editable && sec[key] && (
+                  <textarea value={txt[key] ?? ""} onChange={(e) => setTxt((t) => ({ ...t, [key]: e.target.value }))} placeholder={editable} rows={3} className="mt-2 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand" />
+                )}
+              </div>
+            );
+          })}
+          <div className="mt-4">
+            <button onClick={() => window.print()} className="w-full rounded-lg bg-brand-2 px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">
+              Baixar PDF
+            </button>
+            <p className="mt-2 text-[11px] text-muted">Abre a impressão — escolha &ldquo;Salvar como PDF&rdquo;.</p>
+          </div>
+        </div>
+
+        {/* Compartilhar e enviar */}
+        <div className="rounded-3xl border border-border bg-white p-5 card-soft">
+          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Compartilhar e enviar</p>
+          <p className="mb-3 text-[11px] text-muted">Gere um link para o cliente ou envie o relatório por e-mail.</p>
+
+          {/* Link do cliente */}
+          <label className="text-xs font-medium text-muted">Código de acesso (opcional)</label>
+          <input
+            value={shareCode}
+            onChange={(e) => setShareCode(e.target.value)}
+            placeholder="ex.: 4821 — deixe vazio para link aberto"
+            className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand"
+          />
+          <button onClick={doShare} disabled={shareBusy || !loc} className="mt-2 w-full rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
+            {shareBusy ? "Gerando…" : "Gerar link do cliente"}
+          </button>
+          {shareUrl && (
+            <div className="mt-2 rounded-lg border border-border bg-surface-2 p-2">
+              <p className="break-all text-[11px] text-foreground">{shareUrl}</p>
+              <div className="mt-1 flex items-center gap-3">
+                <button onClick={() => { navigator.clipboard?.writeText(shareUrl); setShareMsg("Link copiado!"); }} className="text-[11px] font-medium text-brand hover:underline">Copiar link</button>
+                <a href={shareUrl} target="_blank" rel="noreferrer" className="text-[11px] font-medium text-brand hover:underline">Abrir</a>
+                {shareCode.trim() && <span className="text-[11px] text-muted">código: <strong className="text-foreground">{shareCode.trim()}</strong></span>}
+              </div>
+            </div>
+          )}
+          {shareMsg && <p className="mt-1 text-[11px] text-brand-2">{shareMsg}</p>}
+
+          {/* E-mail */}
+          <div className="mt-4 border-t border-border/60 pt-3">
+            <label className="text-xs font-medium text-muted">Enviar por e-mail (vários separados por vírgula)</label>
+            <input
+              value={emailTo}
+              onChange={(e) => setEmailTo(e.target.value)}
+              placeholder="cliente@empresa.com, financeiro@empresa.com"
+              className="mt-1 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand"
+            />
+            <textarea
+              value={emailNote}
+              onChange={(e) => setEmailNote(e.target.value)}
+              placeholder="Mensagem (opcional) que vai no corpo do e-mail…"
+              rows={2}
+              className="mt-2 w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-brand"
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <span className="text-xs text-muted">Frequência:</span>
+              {([["once", "Só agora"], ["biweekly", "Quinzenal"], ["monthly", "Mensal"]] as const).map(([v, l]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setEmailFreq(v)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${emailFreq === v ? "border-brand bg-brand text-white" : "border-border hover:bg-surface-2"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <button onClick={doEmail} disabled={emailBusy || !loc} className="mt-2 w-full rounded-lg bg-brand-2 px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">
+              {emailBusy ? "Enviando…" : emailFreq === "once" ? "Enviar agora" : "Enviar e agendar"}
+            </button>
+            {emailMsg && <p className="mt-1 text-[11px] text-brand-2">{emailMsg}</p>}
+          </div>
+        </div>
+      </div>
+
+      {previewEl}
     </div>
   );
 }

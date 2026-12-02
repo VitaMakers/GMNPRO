@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export default function AdminFoundingButton({ userId }: { userId: string }) {
+export default function AdminFoundingButton({ userId, v2 = false }: { userId: string; v2?: boolean }) {
   const [busy, setBusy] = useState(false);
 
   async function gen() {
@@ -21,6 +21,14 @@ export default function AdminFoundingButton({ userId }: { userId: string }) {
       try { await navigator.clipboard.writeText(d.url); } catch { /* ignore */ }
       prompt("Link de cobrança (copiado). Envie ao cliente:", d.url);
     } finally { setBusy(false); }
+  }
+
+  if (v2) {
+    return (
+      <button type="button" onClick={gen} disabled={busy} className="btn l" style={{ padding: "6px 9px", cursor: "pointer", opacity: busy ? 0.6 : 1 }}>
+        {busy ? "…" : "Desconto exclusivo"}
+      </button>
+    );
   }
 
   return (

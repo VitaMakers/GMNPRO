@@ -4,8 +4,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import type { AuditReport, CheckResult, PlaceData } from "@/lib/audit";
 import { extensionUrl } from "@/lib/extensionUrl";
+import Link from "next/link";
+import { PageHead, initialsOf } from "@/components/v2/ui";
+import { leadScore } from "@/lib/v2types";
+import "@/components/v2/tools3.css";
 
 const LocationsMap = dynamic(() => import("@/components/LocationsMap"), { ssr: false });
+const AddToPipelineModal = dynamic(() => import("@/components/v2/AddToPipelineModal"), { ssr: false });
 
 interface Candidate {
   placeId: string;
@@ -13,8 +18,9 @@ interface Candidate {
   address: string;
 }
 
-export default function AuditTool() {
+export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
   const [query, setQuery] = useState("");
+  const [pipeOpen, setPipeOpen] = useState(false); // janela "Adicionar ao Pipeline" (só no visual v2)
   const [loading, setLoading] = useState(false);
   const [notConfigured, setNotConfigured] = useState(false);
   const [error, setError] = useState("");
@@ -197,6 +203,161 @@ export default function AuditTool() {
   }
 
   const extUrl = extensionUrl;
+
+  if (v2) {
+    const list = fullMode ? fullResults : candidates;
+    const pl = report?.place;
+    const fracos = report ? report.checks.filter((c) => c.status !== "ok").length : 0;
+    const motivo = pl ? [
+      report!.score >= 75 ? "perfil bom" : report!.score >= 50 ? "perfil razoável" : "perfil fraco",
+      pl.website ? null : "sem site",
+      typeof pl.reviewCount === "number" ? (pl.reviewCount < 20 ? "poucas avaliações" : `${pl.reviewCount.toLocaleString("pt-BR")} avaliações`) : null,
+    ].filter(Boolean).join(", ") : "";
+    return (
+      <>
+        <PageHead
+          title="Pré-análise de perfil de terceiros"
+          sub="Busque a empresa pelo nome, escolha o local certo e veja o que melhorar na ficha do Google, com nota e lista de prioridades. A análise lê apenas dados públicos do Google Maps."
+        >
+          {report && pl && (
+            <>
+              <button className="btn a" onClick={() => setPipeOpen(true)}>+ Adicionar ao Pipeline</button>
+              <Link className="btn" href={`/propostas?cliente=${encodeURIComponent(pl.name)}`}>Gerar proposta</Link>
+            </>
+          )}
+        </PageHead>
+
+        <div className="row c2" style={{ alignItems: "stretch" }}>
+          <div className="g" style={{ marginBottom: 0 }}>
+            <b style={{ fontSize: 13, fontWeight: 500 }}>É o seu próprio perfil? A Análise Completa é mais detalhada.</b>
+            <div className="lab" style={{ fontSize: 11.5, lineHeight: 1.5, marginTop: 4 }}>
+              Esta pré-análise usa apenas dados públicos do Google Maps: ótima para analisar qualquer empresa, inclusive a de clientes em prospecção. Para um perfil que você conecta, a{" "}
+              <Link href="/checklist" style={{ color: "var(--acc)" }}>Análise Completa</Link> lê os dados reais da conta.
+            </div>
+          </div>
+          <div className="g" style={{ marginBottom: 0, display: "flex", gap: 12, alignItems: "center" }}>
+            <div style={{ flex: 1 }}>
+              <b style={{ fontSize: 13, fontWeight: 500 }}>Quer dados ainda mais profundos?</b>
+              <div className="lab" style={{ fontSize: 11.5, lineHeight: 1.5, marginTop: 4 }}>
+                Instale a extensão do Chrome (opcional) para a Pré-análise ler também posts, perguntas e respostas e atributos direto da página do Google.
+              </div>
+            </div>
+            <a className="btn l" href={extUrl || "/extensao"} target={extUrl ? "_blank" : undefined} rel="noopener noreferrer">Instalar extensão</a>
+          </div>
+        </div>
+
+        {!report && (
+          <div className="g" style={{ marginBottom: 14 }}>
+            <b style={{ fontSize: 13, fontWeight: 500 }}>Buscar empresa, rua ou bairro</b>
+            <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ flex: 1, minWidth: 220, position: "relative" }}>
+                <input
+                  className="in"
+                  style={{ margin: 0 }}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setFullMode(false);
+                    setFullResults([]);
+                    setCont(null);
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  placeholder="Ex.: Buffet na Av. São Paulo, Sorocaba"
+                />
+                {suggesting && <span className="lab" style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", fontSize: 11 }}>buscando…</span>}
+              </div>
+              <button className="btn l" onClick={useMyLocation} disabled={locating} title="Priorizar empresas perto de você" style={geo ? { borderColor: "var(--acc2)", color: "var(--acc)" } : undefined}>
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7-5.5-7-11a7 7 0 0114 0c0 5.5-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                {locating ? "Localizando…" : geo ? "Perto de você" : "Perto de mim"}
+              </button>
+              <button className="btn" onClick={handleSearch} disabled={loading || !query.trim()}>{loading ? "Buscando…" : "Buscar"}</button>
+            </div>
+            {manualSearch && (
+              <div style={{ fontSize: 11.5, marginTop: 6, color: "#b45309" }}>
+                As sugestões automáticas estão indisponíveis agora. Digite o nome com a cidade e clique em Buscar.
+              </div>
+            )}
+            <div className="lab" style={{ fontSize: 11, marginTop: 6 }}>
+              Os resultados aparecem <b style={{ color: "var(--ink)", fontWeight: 500 }}>na hora</b> enquanto você digita. Toque em{" "}
+              <b style={{ color: "var(--ink)", fontWeight: 500 }}>Perto de mim</b> para priorizar as empresas da sua região, ou digite a cidade/rua junto.
+            </div>
+
+            {list.length > 0 && (
+              <>
+                <div className="lab" style={{ fontSize: 12, marginTop: 12 }}>
+                  {fullMode
+                    ? `Todas as empresas encontradas (${fullResults.length})${geo ? " · perto de você" : ""}. Toque para analisar:`
+                    : `Toque na empresa para começar a análise${geo ? " · priorizando perto de você" : ""}:`}
+                </div>
+                {list.map((c) => (
+                  <button key={c.placeId} className="s t3cand" onClick={() => runAudit(c.placeId)}>
+                    <b>{c.name}</b>
+                    <span>{c.address}</span>
+                  </button>
+                ))}
+                {!fullMode && (
+                  <button onClick={() => searchAll()} disabled={loadingAll} style={{ fontSize: 12, color: "var(--acc)", marginTop: 10, cursor: "pointer", background: "none", border: 0, padding: 0, fontFamily: "inherit" }}>
+                    {loadingAll ? "Carregando…" : "Ver todas as empresas desta busca →"}
+                  </button>
+                )}
+                {fullMode && cont && (
+                  <div style={{ textAlign: "center", marginTop: 10 }}>
+                    <button className="btn l" onClick={() => searchAll(cont)} disabled={loadingMore}>{loadingMore ? "Carregando…" : "Carregar mais empresas"}</button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {notConfigured && (
+          <div className="g" style={{ marginBottom: 14 }}>
+            <b style={{ fontSize: 13, fontWeight: 500, color: "#b45309" }}>Chave da Google Places API não configurada.</b>
+            <div className="lab" style={{ fontSize: 11.5, marginTop: 4 }}>
+              Adicione a variável <code>GOOGLE_PLACES_API_KEY</code> no ambiente para ativar a auditoria com dados reais.
+            </div>
+          </div>
+        )}
+
+        {error && <p className="t3err" style={{ marginBottom: 14 }}>{error}</p>}
+        {loading && !report && <p className="lab" style={{ fontSize: 12, marginBottom: 14 }}>Analisando…</p>}
+
+        {report && fromExtension && (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+            <span className="cp" style={{ whiteSpace: "normal" }}>Pré-análise profunda via extensão do Chrome: inclui posts, perguntas/respostas e atributos</span>
+            {report.confirmed ? (
+              <span className="cp" style={{ whiteSpace: "normal" }}>Dados confirmados pela API oficial do Google (Maps)</span>
+            ) : (
+              <span className="cp w" style={{ whiteSpace: "normal" }}>Dados lidos do painel. Para confirmação total, abra a empresa no Google Maps e analise por lá.</span>
+            )}
+          </div>
+        )}
+
+        {report && <Report v2 report={report} scanId={scanId} onReset={() => { setReport(null); setQuery(""); setFromExtension(false); }} />}
+
+        {report && pl && pipeOpen && (
+          <AddToPipelineModal
+            key={pl.placeId ?? pl.name}
+            open
+            onClose={() => setPipeOpen(false)}
+            seed={{
+              empresa: pl.name,
+              telefone: pl.phone,
+              placeId: pl.placeId,
+              nota: leadScore({ score: report.score, hasWebsite: !!pl.website, reviews: typeof pl.reviewCount === "number" ? pl.reviewCount : null, rating: typeof pl.rating === "number" && pl.rating > 0 ? pl.rating : null }),
+              notaMotivo: motivo,
+              obs: [
+                `Pré-análise: nota do perfil ${report.score}/100 (${fracos} ponto(s) a melhorar).`,
+                report.priorities.length ? `O que melhorar: ${report.priorities.slice(0, 5).join(" | ")}` : "",
+                pl.placeId ? `Link da pré-análise: /auditoria?placeId=${pl.placeId}` : "",
+              ].filter(Boolean).join("\n"),
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Extensão opcional para dados ainda mais profundos */}
@@ -341,7 +502,7 @@ export default function AuditTool() {
   );
 }
 
-function Report({ report, onReset, scanId }: { report: AuditReport; onReset: () => void; scanId: string | null }) {
+function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset: () => void; scanId: string | null; v2?: boolean }) {
   const color =
     report.score >= 75 ? "text-brand-2" : report.score >= 50 ? "text-accent" : "text-red-400";
   const ring =
@@ -350,6 +511,88 @@ function Report({ report, onReset, scanId }: { report: AuditReport; onReset: () 
   const p = report.place;
   const hasCoords = typeof p.lat === "number" && typeof p.lng === "number";
   const label = report.score >= 75 ? "Bom" : report.score >= 50 ? "Razoável" : "Fraco";
+
+  if (v2) {
+    const tone = report.score >= 75 ? "#059669" : report.score >= 50 ? "#d97706" : "#e11d48";
+    const chip = report.score >= 75 ? "cp" : report.score >= 50 ? "cp w" : "cp b";
+    const kw = (p.primaryType && !/aliment|servi|estabele|empresa/i.test(p.primaryType) ? p.primaryType : (p.name || "").split(/[\s|–-]/)[0]) || "";
+    return (
+      <>
+        <div className="row t3grid" style={{ gridTemplateColumns: "1.1fr 1fr", alignItems: "start" }}>
+          <div>
+            <div className="g" style={{ marginBottom: 14, padding: 12 }}>
+              <div className="hd" style={{ padding: "2px 4px 8px" }}>
+                <b style={{ fontSize: 13, fontWeight: 500 }}>Localização</b>
+                <span className="lab" style={{ fontSize: 11 }}>Pré-análise · dados públicos do Google</span>
+              </div>
+              {hasCoords ? (
+                <div style={{ borderRadius: 16, overflow: "hidden" }}>
+                  <LocationsMap height={250} points={[{ title: p.name, lat: p.lat!, lng: p.lng!, active: true, detail: "Empresa analisada" }]} />
+                </div>
+              ) : (
+                <div className="s" style={{ height: 250, display: "grid", placeItems: "center", fontSize: 12, color: "var(--mut)" }}>Sem coordenadas públicas para este local.</div>
+              )}
+            </div>
+            <div className="row c2" style={{ marginBottom: 0 }}>
+              <div className="g" style={{ textAlign: "center" }}>
+                <h3 style={{ textAlign: "left" }}>Pontuação Geral</h3>
+                <div className="lab" style={{ fontSize: 10.5, textAlign: "left" }}>Desempenho do perfil</div>
+                <svg viewBox="0 0 220 122" style={{ width: "80%", display: "block", margin: "10px auto 0" }}>
+                  <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke="var(--track)" strokeWidth="24" />
+                  <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke={tone} strokeWidth="24" strokeDasharray="277" strokeDashoffset={277 - (277 * Math.max(0, Math.min(100, report.score))) / 100} />
+                </svg>
+                <div style={{ marginTop: -36, fontSize: 30, color: tone }}>{report.score}</div>
+                <span className={chip}>{label.toUpperCase()}</span>
+              </div>
+              <div className="g">
+                <h3>Pontuação Detalhada</h3>
+                {[
+                  { n: report.checks.filter((c) => c.status === "fail").length, label: "Fraco", sub: "Métricas que precisam de atenção", c: "#dc2626" },
+                  { n: report.checks.filter((c) => c.status === "warn").length, label: "Razoável", sub: "Métricas com potencial de melhoria", c: "#d97706" },
+                  { n: report.checks.filter((c) => c.status === "ok").length, label: "Bom", sub: "Métricas em excelente estado", c: "#059669" },
+                ].map((r, i) => (
+                  <div key={r.label} className="s" style={{ display: "grid", gridTemplateColumns: "38px 1fr", gap: 10, alignItems: "center", marginTop: i === 0 ? 10 : 8 }}>
+                    <b style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 99, background: r.c, color: "#fff", fontSize: 15 }}>{r.n}</b>
+                    <div><div style={{ fontSize: 13, fontWeight: 500, color: "var(--ink)" }}>{r.label}</div><span>{r.sub}</span></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <PlaceCardV2 place={p} score={report.score} label={label} chip={chip} />
+        </div>
+
+        {scanId && <Competitors v2 scanId={scanId} defaultKeyword={kw} />}
+
+        <div className="row t3grid" style={{ gridTemplateColumns: report.priorities.length > 0 ? "1fr 1.3fr" : "1fr", alignItems: "start" }}>
+          {report.priorities.length > 0 && (
+            <div className="g">
+              <h3>O que melhorar primeiro</h3>
+              <div style={{ marginTop: 4 }}>
+                {report.priorities.slice(0, 5).map((tip, i) => {
+                  const c = report.checks.find((x) => x.tip === tip);
+                  return (
+                    <div key={i} className="cli" style={{ gridTemplateColumns: "20px 1fr", padding: "9px 0", alignItems: "start" }}>
+                      <b style={{ color: "var(--acc)", fontWeight: 600 }}>{i + 1}.</b>
+                      <span>{tip}{c ? <small>{c.label} · {c.detail}</small> : null}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="g">
+            <h3>Checklist completo</h3>
+            <div style={{ marginTop: 6 }}>
+              {report.checks.map((c) => <CheckRowV2 key={c.key} c={c} />)}
+            </div>
+          </div>
+        </div>
+
+        <button className="btn l" onClick={onReset}>← Analisar outra empresa</button>
+      </>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -438,7 +681,7 @@ function Report({ report, onReset, scanId }: { report: AuditReport; onReset: () 
   );
 }
 
-function Competitors({ scanId, defaultKeyword }: { scanId: string; defaultKeyword: string }) {
+function Competitors({ scanId, defaultKeyword, v2 }: { scanId: string; defaultKeyword: string; v2?: boolean }) {
   const [c, setC] = useState<NonNullable<AuditReport["competitors"]> | null>(null);
   const [kw, setKw] = useState(defaultKeyword);
   const [busy, setBusy] = useState(false);
@@ -458,6 +701,68 @@ function Competitors({ scanId, defaultKeyword }: { scanId: string; defaultKeywor
   }
 
   const points = c ? c.list.filter((x) => x.lat).map((x) => ({ title: x.name, lat: x.lat, lng: x.lng, active: !!x.isMe, detail: `#${x.rank} no Maps` })) : [];
+
+  if (v2) {
+    const paid = c ? c.list.filter((x) => x.isPaid) : [];
+    const organicAll = c ? c.list.filter((x) => !x.isPaid) : [];
+    const organic = expanded ? organicAll : organicAll.slice(0, 5);
+    return (
+      <div className="g" style={{ marginBottom: 14 }}>
+        <h3>Ranking de concorrentes no Google Maps</h3>
+        <div className="lab" style={{ fontSize: 11.5, marginTop: 3 }}>Veja quem o Google mostra primeiro no nicho e quem paga anúncio. Cada consulta usa <b style={{ color: "var(--ink)", fontWeight: 500 }}>1 crédito</b>.</div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+          <span className="lab" style={{ fontSize: 11.5 }}>Nicho / busca:</span>
+          <input className="in" style={{ flex: 1, margin: 0, minWidth: 220, width: "auto" }} value={kw} onChange={(e) => setKw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} placeholder="ex.: buffet para casamentos em Sorocaba" />
+          <button className="btn" onClick={run} disabled={busy || !kw.trim()}>{busy ? "Buscando…" : c ? "Atualizar (1 crédito)" : "Ver concorrentes (1 crédito)"}</button>
+        </div>
+        {credits != null && <div className="lab" style={{ fontSize: 11, marginTop: 5 }}>Créditos restantes: <b style={{ color: "var(--ink)" }}>{credits}</b></div>}
+        {err && <p className="t3err" style={{ marginTop: 6 }}>{err}</p>}
+
+        {c && (
+          <>
+            <p style={{ fontSize: 13, marginTop: 12 }}>
+              {c.myRank
+                ? <>A empresa aparece em <b style={{ fontWeight: 600, color: c.myRank <= 3 ? "#059669" : c.myRank <= 10 ? "#d97706" : "#e11d48" }}>{c.myRank}º lugar</b> no Google Maps para &ldquo;{c.keyword}&rdquo;.</>
+                : <>A empresa <b style={{ fontWeight: 600, color: "#e11d48" }}>não aparece no top {c.total}</b> do Google Maps para &ldquo;{c.keyword}&rdquo;.</>}
+              {c.segmentAvg != null && <> Nota média dos primeiros colocados: <b style={{ fontWeight: 600 }}>{c.segmentAvg}★</b>.</>}
+            </p>
+            <div className="row c2" style={{ margin: "12px 0 0", alignItems: "start" }}>
+              <div>
+                {paid.length > 0 && (
+                  <>
+                    <b style={{ fontSize: 12.5, fontWeight: 500 }}>Patrocinados (Google Ads)</b>
+                    {paid.map((x) => <CompRowV2 key={"p" + x.rank + x.name} x={x} />)}
+                  </>
+                )}
+                <b style={{ fontSize: 12.5, fontWeight: 500, display: "block", marginTop: paid.length > 0 ? 14 : 0 }}>Resultados orgânicos (top {expanded ? organicAll.length : Math.min(5, organicAll.length)})</b>
+                {organic.map((x, i) => <CompRowV2 key={"o" + x.rank + x.name} x={x} pos={i + 1} />)}
+                {organicAll.length > 5 && (
+                  <div style={{ textAlign: "center", marginTop: 10 }}>
+                    <button className="btn l" style={{ padding: "6px 14px", fontSize: 11.5 }} onClick={() => setExpanded((v) => !v)}>
+                      {expanded ? "Ver menos" : `Ver mais ${organicAll.length - 5} empresas`}
+                      <svg className="chv" viewBox="0 0 12 12" style={expanded ? { transform: "rotate(180deg)" } : undefined}><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div>
+                {points.length > 0 && (
+                  <>
+                    <b style={{ fontSize: 12.5, fontWeight: 500 }}>Mapa dos primeiros colocados (verde = a empresa)</b>
+                    <div style={{ borderRadius: 16, overflow: "hidden", marginTop: 8 }}><LocationsMap points={points} height={260} /></div>
+                  </>
+                )}
+                <div className="s" style={{ marginTop: points.length > 0 ? 10 : 0, fontSize: 11.5, lineHeight: 1.5 }}>
+                  <b style={{ fontSize: 12 }}>Por que esses aparecem primeiro?</b>
+                  O Google ranqueia por relevância, distância e proeminência (nota, avaliações, atividade). Quem está marcado como ANÚNCIO pagou para aparecer no topo.
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -781,6 +1086,129 @@ function CheckRow({ c }: { c: CheckResult }) {
         <p className="text-xs text-muted">{c.detail}</p>
         <Thermometer status={c.status} />
         {c.status !== "ok" && <p className="mt-1.5 text-xs text-brand">{c.tip}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Visual v2 (só renderização; a lógica é a mesma acima) ---------- */
+
+function CompRowV2({ x, pos }: { x: CompItem; pos?: number }) {
+  return (
+    <div className="s auk" style={x.isMe ? { outline: "2px solid #16a34a" } : undefined}>
+      {pos != null && <b className="aun">{pos}</b>}
+      <span className="lgo" style={{ borderRadius: 10, width: 40, height: 40, flex: "none", ...(x.image ? { backgroundImage: `url(${x.image})`, backgroundSize: "cover", backgroundPosition: "center" } : {}) }}>
+        {x.image ? null : (x.name || "?").slice(0, 1).toUpperCase()}
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <b style={{ fontSize: 13, ...(x.isMe ? { color: "#15803d" } : {}) }}>
+          {x.name}
+          {x.isPaid && <i className="aub" style={{ background: "#2563eb" }}>ANÚNCIO</i>}
+          {x.isMe && <i className="aub" style={{ background: "#16a34a" }}>VOCÊ</i>}
+        </b>
+        <span>
+          {x.rating ? <><em>{String(x.rating).replace(".", ",")}★</em>{" "}</> : null}
+          {[
+            x.reviewCount ? `${x.reviewCount.toLocaleString("pt-BR")} avaliações` : null,
+            x.category || null,
+          ].filter(Boolean).join(" · ")}
+          {x.openNow != null && <> · <u style={x.openNow ? undefined : { color: "#be123c" }}>{x.openNow ? "Aberto" : "Fechado"}</u></>}
+        </span>
+        {x.snippet && <span style={{ display: "block", fontStyle: "italic", marginTop: 2 }}>&ldquo;{x.snippet}&rdquo;</span>}
+      </div>
+    </div>
+  );
+}
+
+function PlaceCardV2({ place, score, label, chip }: { place: PlaceData; score: number; label: string; chip: string }) {
+  const operational = place.businessStatus === "OPERATIONAL" || !place.businessStatus;
+  const photoSrc = place.photoUrl
+    ? place.photoUrl
+    : place.photoName
+      ? `/api/audit/photo?name=${encodeURIComponent(place.photoName)}`
+      : null;
+  const tk = { gridTemplateColumns: "22px 1fr", padding: "7px 0", fontSize: 12 } as const;
+  return (
+    <div className="g" style={{ padding: 0, overflow: "hidden" }}>
+      <div style={{ height: 96, background: photoSrc ? `center / cover no-repeat url(${photoSrc})` : "linear-gradient(135deg,var(--accl,#8fd9cf),var(--acc))" }} />
+      <div style={{ padding: "0 16px 16px", position: "relative" }}>
+        <span className="lgo" style={{ width: 54, height: 54, borderWidth: 3, position: "absolute", top: -28, left: 16, ...(photoSrc ? { backgroundImage: `url(${photoSrc})` } : {}) }}>
+          {photoSrc ? null : initialsOf(place.name)}
+        </span>
+        <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 10 }}><span className={chip}>Nota {score} · {label}</span></div>
+        <div style={{ fontSize: 18, fontWeight: 500, marginTop: 4 }}>{place.name}</div>
+        {typeof place.rating === "number" && place.rating > 0 && (
+          <div style={{ fontSize: 12.5 }}>
+            <b style={{ fontWeight: 500 }}>{place.rating.toFixed(1).replace(".", ",")}</b>{" "}
+            <span className="stars">{[0, 1, 2, 3, 4].map((i) => <span key={i} style={i < Math.round(place.rating!) ? undefined : { opacity: 0.3 }}>★</span>)}</span>{" "}
+            {place.reviewCount ? <span className="lab">({place.reviewCount.toLocaleString("pt-BR")} avaliações)</span> : null}
+            {place.priceLevel && <span className="lab"> · {place.priceLevel}</span>}
+          </div>
+        )}
+        {place.primaryType && <div className="lab" style={{ fontSize: 11.5, marginTop: 3 }}>{place.primaryType}</div>}
+        <div style={{ marginTop: 8, display: "flex", gap: 5, flexWrap: "wrap" }}>
+          <span className={operational ? "cp" : "cp b"}>{operational ? "Ativo" : "Fechado permanentemente"}</span>
+          {place.openNow != null && <span className={place.openNow ? "cp" : "cp w"}>{place.openNow ? "Aberto agora" : "Fechado agora"}</span>}
+        </div>
+        {(place.searchUri || place.googleMapsUri) && (
+          <div style={{ display: "flex", gap: 6, margin: "12px 0" }}>
+            {place.searchUri && <a className="btn l" href={place.searchUri} target="_blank" rel="noopener noreferrer" style={{ flex: 1, justifyContent: "center" }}>Ver na Pesquisa</a>}
+            {place.googleMapsUri && <a className="btn l" href={place.googleMapsUri} target="_blank" rel="noopener noreferrer" style={{ flex: 1, justifyContent: "center" }}>Ver no Maps</a>}
+          </div>
+        )}
+        {place.address && <div className="tk" style={tk}><span style={{ color: "var(--acc)" }}><IconPin /></span><span>{place.address}</span></div>}
+        {place.phone && <div className="tk" style={tk}><span style={{ color: "var(--acc)" }}><IconPhone /></span><span>{place.phone}</span></div>}
+        {place.website && (
+          <div className="tk" style={tk}>
+            <span style={{ color: "var(--acc)" }}><IconGlobe /></span>
+            <a href={place.website} target="_blank" rel="noopener noreferrer" style={{ color: "var(--acc)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{place.website.replace(/^https?:\/\//, "")}</a>
+          </div>
+        )}
+        {place.weekdayDescriptions && place.weekdayDescriptions.length > 0 && (
+          <details className="s" style={{ marginTop: 8, fontSize: 12 }}>
+            <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 500, color: "var(--ink)" }}>Horário de funcionamento</summary>
+            <div style={{ marginTop: 6 }}>
+              {place.weekdayDescriptions.map((d, i) => <span key={i} style={{ display: "block", fontSize: 11.5, lineHeight: 1.6 }}>{d}</span>)}
+            </div>
+          </details>
+        )}
+        <div className="s3" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 8 }}>
+          <div className="s" style={{ display: "block" }}><span>Fotos públicas</span><b>{place.photoCount ?? 0}</b></div>
+          <div className="s" style={{ display: "block" }}><span>Avaliações</span><b>{(place.reviewCount ?? 0).toLocaleString("pt-BR")}</b></div>
+        </div>
+        {place.description && (
+          <>
+            <div className="lab" style={{ fontSize: 10.5, marginTop: 12 }}>Resumo do Google</div>
+            <p style={{ fontSize: 12, lineHeight: 1.5, marginTop: 3 }}>{place.description}</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CheckRowV2({ c }: { c: CheckResult }) {
+  const pos = c.status === "fail" ? 16 : c.status === "warn" ? 50 : 84;
+  const dot = c.status === "ok" ? "dot" : c.status === "warn" ? "dot w" : "dot b";
+  return (
+    <div className="s" style={{ display: "grid", gridTemplateColumns: "20px 1fr", gap: 10, marginTop: 8, padding: "10px 12px" }}>
+      <span className={dot}>{c.status === "ok" ? "✓" : c.status === "warn" ? "!" : "×"}</span>
+      <div>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+          <b style={{ fontSize: 13 }}>{c.label}</b>
+          <span>{c.points}/{c.maxPoints}</span>
+        </div>
+        <span style={{ fontSize: 11.5 }}>{c.detail}</span>
+        <div style={{ position: "relative", maxWidth: 260, marginTop: 12 }}>
+          <i style={{ position: "absolute", top: -10, left: `${pos}%`, transform: "translateX(-50%)", fontSize: 9, fontStyle: "normal", color: "var(--ink)" }}>▼</i>
+          <div style={{ display: "flex", height: 8, borderRadius: 9, overflow: "hidden" }}>
+            <i style={{ width: "40%", background: "#dc2626" }} /><i style={{ width: "30%", background: "#f59e0b" }} /><i style={{ width: "30%", background: "#059669" }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 2 }}>
+            <span style={{ fontSize: 9 }}>Fraco</span><span style={{ fontSize: 9 }}>Razoável</span><span style={{ fontSize: 9 }}>Bom</span>
+          </div>
+        </div>
+        {c.status !== "ok" && <div style={{ fontSize: 11.5, color: "var(--acc)", marginTop: 6 }}>{c.tip}</div>}
       </div>
     </div>
   );

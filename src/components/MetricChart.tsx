@@ -12,7 +12,7 @@ interface Point {
  * variant "bars": barras com degradê + linha suave da média móvel de 7 dias,
  *   desenhado para ficar sobre um painel ESCURO (cores claras no eixo e na linha).
  */
-export default function MetricChart({ data, label, variant = "line" }: { data: Point[]; label: string; variant?: "line" | "bars" }) {
+export default function MetricChart({ data, label, variant = "line", v2 = false, marks }: { data: Point[]; label: string; variant?: "line" | "bars"; v2?: boolean; marks?: string[] }) {
   const bars = variant === "bars";
   const [hover, setHover] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -25,6 +25,8 @@ export default function MetricChart({ data, label, variant = "line" }: { data: P
   const padB = 28;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
+
+  if (v2) return <MetricChartV2 data={data} label={label} marks={marks} />;
 
   if (data.length === 0) {
     return <p className="text-sm text-muted">Sem dados no período.</p>;
@@ -153,6 +155,97 @@ export default function MetricChart({ data, label, variant = "line" }: { data: P
         </div>
       )}
 
+    </div>
+  );
+}
+
+/* ============================ Visual novo (v2) ============================ */
+
+function smoothV2(p: [number, number][]): string {
+  if (p.length === 0) return "";
+  let d = `M${p[0][0]} ${p[0][1]}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i], b = p[i + 1], m = (a[0] + b[0]) / 2;
+    d += ` C${m} ${a[1]} ${m} ${b[1]} ${b[0]} ${b[1]}`;
+  }
+  return d;
+}
+
+function shortNum(n: number): string {
+  if (n >= 1_000_000) return (n / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mi";
+  if (n >= 10_000) return (n / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + " mil";
+  return Math.round(n).toLocaleString("pt-BR");
+}
+
+/**
+ * Linha suave com área, no estilo da prévia. Cores via variáveis do tema (claro/escuro).
+ * `marks`: datas (AAAA-MM-DD) destacadas com um ponto escuro e uma linha tracejada
+ * (ex.: dias em que saiu post).
+ */
+function MetricChartV2({ data, label, marks }: { data: Point[]; label: string; marks?: string[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 720, H = 220, L = 50, R = 699, T = 20, B = 190;
+
+  if (data.length === 0) {
+    return <p className="lab" style={{ fontSize: 12, padding: "28px 0", textAlign: "center" }}>Sem dados no período.</p>;
+  }
+
+  const max = Math.max(1, ...data.map((d) => d.value));
+  const top = Math.ceil(max / 3) * 3 || 3;
+  const x = (i: number) => (data.length === 1 ? (L + R) / 2 : L + (i / (data.length - 1)) * (R - L));
+  const y = (v: number) => B - (v / top) * (B - T);
+  const pts = data.map((d, i) => [x(i), y(d.value)] as [number, number]);
+  const line = smoothV2(pts);
+  const last = pts[pts.length - 1];
+  const step = Math.max(1, Math.ceil(data.length / 8));
+  const fmt = (iso: string) => {
+    const [, m, d] = iso.split("-");
+    return d ? `${d}/${m}` : iso;
+  };
+  const markSet = new Set(marks ?? []);
+
+  function onMove(e: React.MouseEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
+    const i = data.length === 1 ? 0 : Math.round(((px - L) / (R - L)) * (data.length - 1));
+    setHover(Math.min(data.length - 1, Math.max(0, i)));
+  }
+
+  return (
+    <div style={{ position: "relative", width: "100%" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", marginTop: 8, display: "block" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)} role="img" aria-label={label}>
+        <g fontSize="9" fill="currentColor" opacity=".55">
+          {[top, (top * 2) / 3, top / 3, 0].map((v, i) => (
+            <g key={i}>
+              <text x="0" y={y(v) + 3}>{shortNum(v)}</text>
+              <path d={`M46 ${y(v)}H710`} stroke="currentColor" opacity=".25" strokeWidth=".6" />
+            </g>
+          ))}
+          {data.map((d, i) => (i % step === 0 ? <text key={i} x={x(i)} y="210" textAnchor="middle">{fmt(d.date)}</text> : null))}
+        </g>
+        {data.map((d, i) => (markSet.has(d.date) ? <path key={i} d={`M${x(i)} ${T - 8}V${B}`} stroke="currentColor" strokeDasharray="3 4" opacity=".4" /> : null))}
+        <path d={`${line} L${last[0]} ${B} L${pts[0][0]} ${B}Z`} fill="var(--acc)" fillOpacity=".12" />
+        <path d={line} fill="none" stroke="var(--acc)" strokeWidth="2" />
+        {data.map((d, i) => (markSet.has(d.date) ? <circle key={i} cx={x(i)} cy={pts[i][1]} r="5" fill="var(--dark)" stroke="#fff" strokeWidth="1.5" /> : null))}
+        <circle cx={last[0]} cy={last[1]} r="5" fill="var(--acc)" stroke="#fff" strokeWidth="1.5" />
+        {hover !== null && (
+          <g>
+            <path d={`M${x(hover)} ${T}V${B}`} stroke="currentColor" opacity=".35" strokeWidth="1" />
+            <circle cx={x(hover)} cy={pts[hover][1]} r="4" fill="var(--acc)" stroke="#fff" strokeWidth="1.5" />
+          </g>
+        )}
+      </svg>
+      {hover !== null && (
+        <div
+          style={{ position: "absolute", pointerEvents: "none", left: `${(x(hover) / W) * 100}%`, top: 0, transform: "translateX(-50%)", background: "var(--pop)", color: "var(--ink)", borderRadius: 10, padding: "6px 10px", fontSize: 11, boxShadow: "0 12px 30px -14px rgba(0,0,0,.5)", whiteSpace: "nowrap" }}
+        >
+          <b style={{ fontWeight: 600 }}>{data[hover].value.toLocaleString("pt-BR")}</b>
+          <div style={{ color: "var(--mut)" }}>
+            {fmt(data[hover].date)}
+            {markSet.has(data[hover].date) ? " · post publicado" : ""}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

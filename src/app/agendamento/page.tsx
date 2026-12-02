@@ -3,6 +3,8 @@ import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import AgendamentoDashboard from "@/components/AgendamentoDashboard";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = {
   title: "Agendamento de Postagens — GMN Profile",
@@ -24,6 +26,14 @@ export default async function AgendamentoPage() {
   if (!access.allowed) redirect("/assinar");
   const connection = connRes.data;
   const connected = !!connection?.access_token;
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <AgendamentoDashboard userEmail={user.email ?? ""} googleEmail={connection?.google_email ?? null} connected={connected} v2 />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

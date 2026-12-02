@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import RankingTool from "@/components/RankingTool";
 import { getCredits } from "@/lib/credits";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Análise de Ranking — GMN Profile" };
 
@@ -25,6 +27,14 @@ export default async function RankingPage() {
     .order("title", { ascending: true });
   const locations = (locs as { location_name: string; title: string | null }[]) ?? [];
   const credits = await getCredits(supabase, user.id, access);
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <RankingTool locations={locations} trial={access.trial} credits={credits} v2 />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

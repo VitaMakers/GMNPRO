@@ -1,0 +1,22 @@
+/* Pré-análise, Propostas e Relatório no visual v2 (complementa v2.css). */
+.v2 input.in,.v2 textarea.in,.v2 select.in{display:block;width:100%;font-family:inherit;font-size:13px;outline:none;resize:vertical}
+.v2 input.in::placeholder,.v2 textarea.in::placeholder{color:var(--mut)}
+.v2 input.in:focus,.v2 textarea.in:focus,.v2 select.in:focus{border-color:var(--acc2)}
+.v2 button.btn,.v2 a.btn,.v2 button.bd{font-family:inherit;cursor:pointer;text-decoration:none}
+.v2 button.btn:disabled,.v2 button.bd:disabled{opacity:.55;cursor:default}
+.v2 .t3pill{font-family:inherit;font-size:11.5px;border:0;border-radius:99px;padding:6px 12px;background:var(--sub);color:var(--mut);cursor:pointer}
+.v2 .t3pill.on{background:var(--dark);color:#fff}
+.v2 .t3cand{display:block;width:100%;text-align:left;border:0;font-family:inherit;cursor:pointer;margin-top:6px;color:var(--ink)}
+.v2 .t3cand:hover{outline:2px solid var(--acc2)}
+.v2 .t3cand b{font-size:13px}
+.v2 .t3msg{font-size:11.5px;margin-top:6px;color:var(--acc)}
+.v2 .t3err{font-size:12px;color:#e11d48}
+.v2 .t3sheet{min-width:0;color:#1c2530}
+@media (max-width:900px){.v2 .t3grid{grid-template-columns:1fr!important}}
+@media print{
+  .v2 .t3print-root *{visibility:hidden}
+  .v2 .t3print,.v2 .t3print *{visibility:visible}
+  .v2 .t3print{position:absolute!important;left:0;top:0;width:100%;border-radius:0!important;box-shadow:none!important;border:0!important}
+  .v2{background:#fff!important}
+  .v2 .rail,.v2 .top{display:none!important}
+}

@@ -4,6 +4,9 @@ import CopyButton from "@/components/CopyButton";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import { COMMISSION_PCT } from "@/lib/affiliate";
+import ShellV2 from "@/components/v2/ShellV2";
+import AfiliadoV2, { AfiliadoV2Empty } from "@/components/v2/AfiliadoV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Programa de Afiliados — GMN Profile" };
 
@@ -31,6 +34,13 @@ export default async function AfiliadoPage() {
   const aff = affRes.data as { code: string; active: boolean } | null;
 
   if (!aff || !aff.active) {
+    if (isUiV2(access)) {
+      return (
+        <ShellV2 {...shellProps(access, user)}>
+          <AfiliadoV2Empty isAdmin={access.status === "admin"} commissionPct={Math.round(COMMISSION_PCT * 100)} />
+        </ShellV2>
+      );
+    }
     return (
       <div className="min-h-screen">
         {header}
@@ -85,6 +95,24 @@ export default async function AfiliadoPage() {
     { label: "Cadastros", value: signups.toString(), hint: "entraram pelo link" },
     { label: "Clientes pagantes", value: paidCount.toString(), hint: "fizeram o 1º pagamento" },
   ];
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <AfiliadoV2
+          link={link || `/r/${code}`}
+          commissionCents={commissionCents}
+          commissionPct={Math.round(COMMISSION_PCT * 100)}
+          totalClicks={totalClicks}
+          uniqueVisitors={uniqueVisitors}
+          signups={signups}
+          paidCount={paidCount}
+          refs={refs.map((r) => ({ referred_user_id: r.referred_user_id, status: r.status, first_payment_cents: r.first_payment_cents, created_at: r.created_at }))}
+          commByReferred={Object.fromEntries(commByReferred)}
+        />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

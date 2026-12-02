@@ -8,6 +8,10 @@ import ChecklistTool from "@/components/ChecklistTool";
 import DescriptionTool from "@/components/DescriptionTool";
 import CtaSection from "@/components/CtaSection";
 import Faq from "@/components/Faq";
+import ShellV2, { ProfileChip } from "@/components/v2/ShellV2";
+import { PageHead } from "@/components/v2/ui";
+import ChecklistFaqV2 from "@/components/v2/ChecklistFaqV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata: Metadata = {
   title: "Análise Completa do Google Meu Negócio — GMN Profile",
@@ -60,6 +64,21 @@ export default async function ChecklistPage() {
     locations = (base.data as typeof locations) ?? [];
   } else {
     locations = (withCoords.data as typeof locations) ?? [];
+  }
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <PageHead
+          title="Análise Completa"
+          titleExtra={connected && locations.length > 0 ? <ProfileChip /> : null}
+          sub="O sistema lê o perfil do Google em tempo real, dá a nota de 0 a 100, mostra o mapa de locais e o que falta para concluir a otimização."
+        />
+        <ChecklistTool locations={locations} connected={connected} v2 />
+        {connected && locations.length > 0 && <DescriptionTool locations={locations} v2 />}
+        <ChecklistFaqV2 items={faq.map((f) => ({ q: f.q, a: f.a.replace(" ⚡ auto", " “auto”") }))} />
+      </ShellV2>
+    );
   }
 
   return (

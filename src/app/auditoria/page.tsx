@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import AuditTool from "@/components/AuditTool";
 import CtaSection from "@/components/CtaSection";
+import ShellV2 from "@/components/v2/ShellV2";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata: Metadata = {
   title: "Pré-análise de perfil de terceiros — GMN Profile",
@@ -23,6 +25,14 @@ export default async function AuditoriaPage() {
 
   const access = await getAccess(supabase, user.id, user.email, { meta: user.user_metadata });
   if (!access.allowed) redirect("/assinar");
+
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <AuditTool v2 />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

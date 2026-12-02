@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export default function ManageSubscriptionButton() {
+export default function ManageSubscriptionButton({ v2 = false }: { v2?: boolean } = {}) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -24,6 +24,17 @@ export default function ManageSubscriptionButton() {
       setError(e instanceof Error ? e.message : "Erro ao abrir o portal.");
       setLoading(false);
     }
+  }
+
+  if (v2) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+        <button type="button" onClick={go} disabled={loading} className="btn l" style={{ cursor: "pointer", opacity: loading ? 0.6 : 1 }} title="Trocar cartão, ver faturas ou cancelar">
+          {loading ? "Abrindo…" : "Gerenciar assinatura"}
+        </button>
+        {error && <span role="alert" style={{ fontSize: 11, color: "var(--red)", maxWidth: 260, textAlign: "right" }}>{error}</span>}
+      </div>
+    );
   }
 
   return (

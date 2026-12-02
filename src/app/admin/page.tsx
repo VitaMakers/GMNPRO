@@ -6,6 +6,9 @@ import AdminAffiliates from "@/components/AdminAffiliates";
 import AdminAccountsTabs from "@/components/AdminAccountsTabs";
 import MetricChart from "@/components/MetricChart";
 import { GRACE_DAYS } from "@/lib/access";
+import ShellV2 from "@/components/v2/ShellV2";
+import AdminV2 from "@/components/v2/AdminV2";
+import { isUiV2 } from "@/lib/uiV2";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -255,6 +258,52 @@ export default async function AdminPage() {
   const SW = 20;
   const CIRC = 2 * Math.PI * R;
   let off = 0;
+
+  if (isUiV2({ status: "admin" })) {
+    // Visual novo (v2). Esta página só chega aqui para e-mails de ADMIN_EMAILS
+    // (checagem acima, inalterada) — os mesmos dados, só a apresentação muda.
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const userName =
+      (typeof meta.full_name === "string" && meta.full_name) ||
+      (typeof meta.name === "string" && meta.name) ||
+      user.email.split("@")[0];
+    return (
+      <ShellV2 isAgency isAdmin trial={null} userName={userName}>
+        <AdminV2
+          mrr={mrr}
+          ativos={ativos}
+          emTeste={emTeste}
+          assinouTeste={assinouTeste}
+          semFechar={semFechar}
+          liberados={liberados}
+          potencialTeste={potencialTeste}
+          previstoTotal={previstoTotal}
+          totalContas={users.length}
+          series={series}
+          donutSegs={donutSegs}
+          convPct={convPct}
+          proximas={proximas.map((r) => ({ userId: r.userId, email: r.email, plano: r.plano, periodEnd: r.periodEnd, valor: r.valor }))}
+          fluxo={[
+            { label: "Receita ativa", value: mrr, color: "#059669", hint: `${ativos} assinante(s) · bruto` },
+            { label: "Valor real da receita", value: receitaRealAtiva, color: "#0ea5e9", hint: "o que cai na conta (após Stripe + Data)" },
+            { label: "Potencial em teste", value: potencialTeste, color: "#d97706", hint: `${emTeste + assinouTeste} em teste · pelo plano escolhido` },
+            { label: "Taxas Stripe", value: -taxasStripe, color: "#ef4444", hint: "3,99% + R$ 0,39 por cobrança" },
+            { label: "Créditos Data", value: -custoData, color: "#ef4444", hint: "R$ 5,50 (500 créditos) por agência" },
+            { label: "Previsto total", value: previstoTotalReal, color: "#059669", hint: "real na conta, se os testes fecharem" },
+          ]}
+          cards={cards}
+          contas={{
+            ativos: rows.filter((r) => r.grupo === "ativos"),
+            teste: rows.filter((r) => r.grupo === "teste"),
+            expirados: rows.filter((r) => r.grupo === "expirados"),
+          }}
+          graceDays={GRACE_DAYS}
+          lost={lost}
+          affiliates={<AdminAffiliates v2 />}
+        />
+      </ShellV2>
+    );
+  }
 
   return (
     <div className="min-h-screen">

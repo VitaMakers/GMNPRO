@@ -3,6 +3,9 @@ import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import CardsTool from "@/components/CardsTool";
+import ShellV2, { ProfileChip } from "@/components/v2/ShellV2";
+import { PageHead } from "@/components/v2/ui";
+import { isUiV2, shellProps } from "@/lib/uiV2";
 
 export const metadata = { title: "Cards de Avaliação — GMN Profile" };
 
@@ -14,6 +17,19 @@ export default async function CardsPage() {
   if (!access.allowed) redirect("/assinar");
 
   const { data: locs } = await supabase.from("gmb_locations").select("location_name, title").order("title");
+  if (isUiV2(access)) {
+    return (
+      <ShellV2 {...shellProps(access, user)}>
+        <PageHead
+          title="Cards de Avaliação"
+          titleExtra={<ProfileChip />}
+          sub="Cartão com QR Code para o cliente avaliar o perfil no Google. Imprima para o balcão ou envie no WhatsApp."
+        />
+        <CardsTool locations={(locs as { location_name: string; title: string | null }[]) ?? []} v2 />
+      </ShellV2>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <AppHeader isAgency={access.entitlements.isAgency} isAdmin={access.status === "admin"} trial={access.trial ? { daysLeft: access.daysLeft } : null} />

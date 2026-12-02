@@ -1,8 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Tier, Cycle } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/client";
+import ManageSubscriptionButton from "@/components/ManageSubscriptionButton";
+import { Icon, PageHead, Seg } from "@/components/v2/ui";
+
+// Recursos de cada plano — fonte única para o visual atual e o visual novo (v2).
+const FEATURES_ESSENCIAL = ["Até 3 perfis", "Agendar e publicar posts", "Responder avaliações com IA", "Otimizar e geotaggear fotos", "Desempenho, Checklist e Auditoria", "Suporte no WhatsApp"];
+const FEATURES_AGENCIA2 = ["Tudo do Essencial", "Perfis ilimitados", "Até 2 usuários", "Gestão de Locais", "Análise de Ranking (500 créditos/mês)", "Relatório PDF com sua marca", "Link e e-mail do relatório para o cliente"];
+const FEATURES_AGENCIA4 = ["Tudo do Essencial", "Perfis ilimitados", "Até 4 usuários", "Mesmo valor por usuário extra", "Gestão de Locais", "Análise de Ranking (500 créditos/mês)", "Relatório PDF com sua marca"];
+
+/** Dados extras do cartão "Seu plano atual" do visual novo (v2). */
+export interface AssinarV2Info {
+  /** Subtítulo da página (situação do teste/assinatura). */
+  sub: string;
+  /** Etiqueta de situação: "ativa", "teste grátis", "liberada"… */
+  statusLabel: string;
+  statusTone?: "ok" | "warn";
+  /** Linha de apoio abaixo do plano (ex.: dias de teste restantes). */
+  note?: string;
+  /** Mostra o botão "Gerenciar assinatura" (portal do Stripe). */
+  canManage: boolean;
+}
 
 type Busy = string;
 
@@ -18,10 +38,14 @@ export default function AssinarPlans({
   trial = false,
   currentTier = "essencial",
   initialPhone = "",
+  v2 = false,
+  v2Info,
 }: {
   trial?: boolean;
   currentTier?: string;
   initialPhone?: string;
+  v2?: boolean;
+  v2Info?: AssinarV2Info;
 }) {
   const [cycle, setCycle] = useState<Cycle>("mensal");
   const [busy, setBusy] = useState<Busy>("");
@@ -131,6 +155,144 @@ export default function AssinarPlans({
     );
   }
 
+  if (v2) {
+    const plans: { tier: Tier; name: string; price: string; desc: string; features: string[]; agency: boolean; popular?: boolean }[] = [
+      ...(agencyOnly ? [] : [{ tier: "essencial" as Tier, name: "Essencial", price: ess, desc: "Pra quem cuida do próprio Google.", features: FEATURES_ESSENCIAL, agency: false }]),
+      { tier: "agencia2", name: "Agência 2", price: ag2, desc: "Até 2 usuários · extra R$ 48,50", features: FEATURES_AGENCIA2, agency: true },
+      { tier: "agencia4", name: "Agência 4", price: ag4, desc: "Até 4 usuários · extra R$ 48,50", features: FEATURES_AGENCIA4, agency: true, popular: true },
+    ];
+    const current = plans.find((p) => p.tier === currentTier);
+    // "equivale a R$ x/mês" no anual: calculado a partir do MESMO preço exibido.
+    const perMonth = (price: string) => {
+      const n = Number(price.replace(/[^0-9,]/g, "").replace(",", "."));
+      return (n / 12).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    };
+    const full: CSSProperties = { width: "100%", justifyContent: "center" };
+
+    return (
+      <>
+        <PageHead title="Assinatura" sub={v2Info?.sub ?? "Seu plano do GMN Profile — troque de plano, veja faturas ou cancele quando quiser"}>
+          <Seg<Cycle>
+            value={cycle}
+            onChange={setCycle}
+            options={[
+              { value: "mensal", label: "Mensal" },
+              { value: "anual", label: (<>Anual <small style={{ opacity: 0.7 }}>−6%</small></>) },
+            ]}
+          />
+        </PageHead>
+
+        <div className="g" style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
+          <span style={{ width: 46, height: 46, borderRadius: 13, background: "var(--acc)", display: "grid", placeItems: "center", color: "#fff", flex: "none" }}>
+            <Icon name="card" size={22} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 11, color: "var(--mut)" }}>Seu plano atual</div>
+            <div style={{ fontSize: 17, fontWeight: 600 }}>
+              {current ? `${current.name} · ${current.price}${suffix}` : currentTier}
+              {v2Info ? <span className={`tag${v2Info.statusTone === "warn" ? " w" : ""}`} style={{ marginLeft: 8, verticalAlign: "middle" }}>{v2Info.statusLabel}</span> : null}
+            </div>
+            {v2Info?.note ? <div style={{ fontSize: 11.5, color: "var(--mut)", marginTop: 3 }}>{v2Info.note}</div> : null}
+          </div>
+          <span style={{ flex: 1 }} />
+          {v2Info?.canManage ? <ManageSubscriptionButton v2 /> : null}
+        </div>
+
+        {trial && (
+          <div className="g" style={{ marginBottom: 16, padding: "12px 16px", fontSize: 12.5, color: "var(--acc)", background: "rgba(13,148,136,.08)" }}>
+            Você está no <b>teste grátis</b>. Escolha um plano para <b>liberar e experimentar os recursos agora, sem cartão</b>. A cobrança só começa quando você assinar.
+          </div>
+        )}
+
+        {/* WhatsApp obrigatório — mesmo campo/validação do visual atual */}
+        <div className="g" style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 16, padding: "12px 16px" }}>
+          <div style={{ flex: "1 1 240px" }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600 }}>Seu WhatsApp (com DDD)</div>
+            <div className="lab" style={{ fontSize: 11 }}>Precisamos para falar com você sobre a sua conta.</div>
+          </div>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Ex.: 15 99663-4333"
+            aria-label="Seu WhatsApp (com DDD)"
+            className="in"
+            style={{ flex: "1 1 220px", maxWidth: 320, marginTop: 0, outline: "none" }}
+          />
+        </div>
+
+        {error && (
+          <div className="g" role="alert" style={{ marginBottom: 16, padding: "10px 16px", fontSize: 12.5, color: "var(--red)", background: "rgba(220,38,38,.08)" }}>
+            {error}
+          </div>
+        )}
+
+        <div className={`row ${plans.length === 2 ? "c2" : "c3"}`} style={{ alignItems: "stretch" }}>
+          {plans.map((p) => {
+            const isCurrent = currentTier === p.tier;
+            return (
+              <div
+                key={p.tier}
+                className="g"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  position: "relative",
+                  ...(p.popular ? { outline: "2px solid var(--acc)" } : p.agency ? { background: "rgba(13,148,136,.06)" } : {}),
+                }}
+              >
+                {p.popular && (
+                  <span style={{ position: "absolute", top: -11, left: "50%", transform: "translateX(-50%)", background: "var(--acc)", color: "#fff", fontSize: 10.5, fontWeight: 600, borderRadius: 99, padding: "3px 12px", whiteSpace: "nowrap" }}>
+                    Mais popular
+                  </span>
+                )}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 600, color: p.agency ? "var(--acc)" : "var(--mut)", background: p.agency ? "rgba(13,148,136,.12)" : "var(--sub)", borderRadius: 99, padding: "4px 10px", alignSelf: "flex-start" }}>
+                  <Icon name={p.agency ? "team" : "store"} size={12} />
+                  {p.agency ? "Agências e gestores" : "Dono do negócio"}
+                </span>
+                <h3 style={{ marginTop: 10, fontSize: 17 }}>{p.name}</h3>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 6 }}>
+                  <b style={{ fontSize: 28, fontWeight: 600 }}>{p.price}</b>
+                  <span style={{ color: "var(--mut)" }}>{suffix}</span>
+                </div>
+                <span className="lab" style={{ fontSize: 11 }}>
+                  {cycle === "mensal" ? "cobrado mensalmente" : `equivale a ${perMonth(p.price)}/mês`}
+                </span>
+                <p className="lab" style={{ fontSize: 12, margin: "8px 0 10px" }}>{p.desc}</p>
+                <div style={{ marginBottom: 6 }}>
+                  {p.features.map((f) => (
+                    <div key={f} style={{ fontSize: 12, padding: "3px 0", lineHeight: 1.4 }}>
+                      <span style={{ color: "var(--acc)", fontWeight: 700 }}>&#10003;</span> {f}
+                    </div>
+                  ))}
+                </div>
+                <div style={{ marginTop: "auto", paddingTop: 12 }}>
+                  {trial ? (
+                    isCurrent ? (
+                      <span className="btn" style={{ ...full, background: "var(--sub)", color: "var(--ink)", cursor: "default" }}>&#10003; Ativo no seu teste</span>
+                    ) : (
+                      <button type="button" onClick={() => activateTrial(p.tier)} disabled={busy !== ""} className={p.popular ? "btn a" : "btn l"} style={{ ...full, cursor: "pointer", opacity: busy !== "" ? 0.6 : 1 }}>
+                        {busy === `trial:${p.tier}` ? "Ativando…" : "Usar no teste"}
+                      </button>
+                    )
+                  ) : (
+                    <button type="button" onClick={() => checkout(p.tier)} disabled={busy !== ""} className={p.popular ? "btn a" : "btn l"} style={{ ...full, cursor: "pointer", opacity: busy !== "" ? 0.6 : 1 }}>
+                      {busy === `pay:${p.tier}` ? "Abrindo…" : "Assinar"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="lab" style={{ fontSize: 11.5, textAlign: "center", marginTop: 14 }}>
+          Pagamento seguro via Stripe. Seus 7 dias grátis são respeitados — a cobrança só começa depois do teste.
+        </p>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {trial && (
@@ -182,7 +344,7 @@ export default function AssinarPlans({
           </div>
           <p className="mt-1 text-sm text-muted">Pra quem cuida do próprio Google.</p>
           <ul className="mt-5 flex-1 space-y-2 text-sm">
-            {["Até 3 perfis", "Agendar e publicar posts", "Responder avaliações com IA", "Otimizar e geotaggear fotos", "Desempenho, Checklist e Auditoria", "Suporte no WhatsApp"].map((f) => (
+            {FEATURES_ESSENCIAL.map((f) => (
               <li key={f} className="flex gap-2"><Check />{f}</li>
             ))}
           </ul>
@@ -200,7 +362,7 @@ export default function AssinarPlans({
           </div>
           <p className="mt-1 text-sm text-muted">Até 2 usuários · extra R$ 48,50</p>
           <ul className="mt-5 flex-1 space-y-2 text-sm">
-            {["Tudo do Essencial", "Perfis ilimitados", "Até 2 usuários", "Gestão de Locais", "Análise de Ranking (500 créditos/mês)", "Relatório PDF com sua marca", "Link e e-mail do relatório para o cliente"].map((f) => (
+            {FEATURES_AGENCIA2.map((f) => (
               <li key={f} className="flex gap-2"><Check />{f}</li>
             ))}
           </ul>
@@ -218,7 +380,7 @@ export default function AssinarPlans({
           </div>
           <p className="mt-1 text-sm text-muted">Até 4 usuários · extra R$ 48,50</p>
           <ul className="mt-5 flex-1 space-y-2 text-sm">
-            {["Tudo do Essencial", "Perfis ilimitados", "Até 4 usuários", "Mesmo valor por usuário extra", "Gestão de Locais", "Análise de Ranking (500 créditos/mês)", "Relatório PDF com sua marca"].map((f) => (
+            {FEATURES_AGENCIA4.map((f) => (
               <li key={f} className="flex gap-2"><Check />{f}</li>
             ))}
           </ul>

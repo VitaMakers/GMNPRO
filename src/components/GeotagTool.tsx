@@ -5,6 +5,8 @@ import JSZip from "jszip";
 import Link from "next/link";
 import { geocode, type GeoResult } from "@/lib/geocode";
 import { createClient } from "@/lib/supabase/client";
+import { useActiveProfile } from "@/lib/profileStore";
+import "@/components/v2/geotag.css";
 import DateTimePicker, { markedDaysFromPosts } from "@/components/DateTimePicker";
 import {
   geotagPhoto,
@@ -71,7 +73,7 @@ function suggestMeta(fileName: string, place: string, niche: string, brandKeywor
   return { title, description, keywords };
 }
 
-export default function GeotagTool() {
+export default function GeotagTool({ v2, v2Aside }: { v2?: boolean; v2Aside?: React.ReactNode } = {}) {
   const [query, setQuery] = useState("");
   const [niche, setNiche] = useState("");
   const [brandKeywords, setBrandKeywords] = useState("");
@@ -476,6 +478,374 @@ export default function GeotagTool() {
       setProcessing(false);
     }
   }, [selected, photos, bake]);
+
+  // ── Visual novo (v2) ─────────────────────────────────────────────────────
+  const activeProfile = useActiveProfile();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [postBusy, setPostBusy] = useState<string | null>(null);
+
+  // No visual novo, o perfil escolhido no topo vale para as palavras-chave e para a galeria.
+  useEffect(() => {
+    if (!v2 || !activeProfile) return;
+    if (!locations.some((l) => l.location_name === activeProfile)) return;
+    setGmbLocation(activeProfile);
+    setKwProfile(activeProfile);
+  }, [v2, activeProfile, locations]);
+
+  // "Criar post com esta foto": processa, sobe a foto e abre o Agendamento com ela.
+  const createPostWith = async (photo: Photo) => {
+    if (!selected) return;
+    setPostBusy(photo.id);
+    setActionMsg(null);
+    try {
+      const blob = photo.blob ?? (await bake(photo));
+      const mediaUrl = await uploadToStorage(blob, slugJpgName(photo.meta.title, photo.file.name));
+      try {
+        sessionStorage.setItem(
+          "gmnpro.v2.newPost",
+          JSON.stringify({ mediaUrl, summary: photo.meta.description, title: photo.meta.title, location_name: gmbLocation }),
+        );
+      } catch {
+        /* ignora */
+      }
+      window.location.href = "/agendamento?novo=1";
+    } catch (e) {
+      setActionMsg({ type: "err", text: `Não foi possível preparar o post: ${e instanceof Error ? e.message : "erro"}` });
+      setPostBusy(null);
+    }
+  };
+
+  if (v2) {
+    const canGallery = connected && locations.length > 0;
+    const openPhoto = photos.find((p) => p.id === openId) ?? photos[0];
+    const mb = (n: number, d = 1) => (n / 1024 / 1024).toFixed(d).replace(".", ",");
+    return (
+      <div className="row gt" style={{ gridTemplateColumns: "1fr 1.25fr", alignItems: "start" }}>
+        <div>
+          {/* Passo 1 — cidade */}
+          <div className="g" style={{ marginBottom: 14 }}>
+            <div className="hd">
+              <h3><StepV2 n={1} done={!!selected} /> Defina a cidade</h3>
+              {selected && <span className="cp">Local definido</span>}
+            </div>
+            <div className="lab" style={{ fontSize: 11.5, marginTop: 6 }}>
+              Digite a cidade (ou endereço) do negócio. A ferramenta busca as coordenadas automaticamente.
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                placeholder="Ex.: Sorocaba, SP"
+                className="in gt-f"
+                style={{ flex: 1, margin: 0 }}
+              />
+              <button onClick={handleSearch} disabled={searching || !query.trim()} className={`btn${selected ? " a" : ""}`}>
+                {selected ? <><CheckV2 /> Local definido</> : searching ? "Buscando…" : "Buscar"}
+              </button>
+            </div>
+            {searchError && <div style={{ fontSize: 12, color: "#be123c", marginTop: 8 }}>{searchError}</div>}
+            {results.map((r, i) => (
+              <button
+                key={i}
+                onClick={() => setSelected(r)}
+                className="s gt-res"
+                style={{ border: `1.5px solid ${selected?.label === r.label ? "var(--acc2)" : "transparent"}` }}
+              >
+                <div style={{ fontSize: 12.5, color: "var(--ink)" }}>{r.label}</div>
+                <span>{r.lat.toFixed(5)}, {r.lng.toFixed(5)}</span>
+              </button>
+            ))}
+            <span className="fd">Segmento ou nome do negócio</span>
+            <input
+              value={niche}
+              onChange={(e) => setNiche(e.target.value)}
+              placeholder="Ex.: aluguel de brinquedos infantis"
+              className="in gt-f"
+            />
+            {locations.length > 0 && (
+              <>
+                <span className="fd">Palavras-chave de</span>
+                <select value={kwProfile} onChange={(e) => setKwProfile(e.target.value)} className="in gt-f">
+                  {locations.map((l) => (
+                    <option key={l.location_name} value={l.location_name}>{l.title ?? l.location_name}</option>
+                  ))}
+                </select>
+              </>
+            )}
+            <span className="fd">Palavras-chave ideais para as fotos (separadas por vírgula)</span>
+            <input
+              value={brandKeywords}
+              onChange={(e) => setBrandKeywords(e.target.value)}
+              onBlur={() => kwProfile && saveKeywords()}
+              placeholder="Ex.: aluguel de brinquedos, festa infantil, Sorocaba, pula-pula"
+              className="in gt-f"
+            />
+            <div className="lab" style={{ fontSize: 10.5, marginTop: 5 }}>
+              {locations.length > 0 ? "Salvas automaticamente para o perfil selecionado. " : ""}
+              Deixam o título, a descrição e o nome do arquivo mais fortes para busca.
+            </div>
+            {kwMsg && <div style={{ fontSize: 11, color: "var(--acc)", marginTop: 4 }}>{kwMsg.replace(" ✓", "")}</div>}
+          </div>
+
+          {/* Passo 2 — upload */}
+          <div className="g" style={{ marginBottom: 14 }}>
+            <div className="hd">
+              <h3><StepV2 n={2} done={photos.length > 0} /> Suba suas fotos</h3>
+              {photos.length > 0 && (
+                <span className="cp">
+                  {photos.length} foto{photos.length > 1 ? "s" : ""} carregada{photos.length > 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+            <div
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "copy";
+                setDragOver(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
+                else
+                  setUploadNotice(
+                    "Não consegui ler o que foi solto. Arraste um arquivo de imagem do seu computador, ou clique para selecionar.",
+                  );
+              }}
+              onClick={() => inputRef.current?.click()}
+              className={`gt-drop${dragOver ? " on" : ""}`}
+            >
+              <div style={{ fontSize: 13 }}>Arraste as fotos aqui ou toque para selecionar</div>
+              <div className="lab" style={{ fontSize: 11, marginTop: 3 }}>Aceita JPG, PNG e WEBP, em lote</div>
+              <input
+                ref={inputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                hidden
+                onChange={(e) => {
+                  if (e.target.files) addFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+            {uploadNotice && <div className="gt-note w" style={{ marginTop: 10 }}>{uploadNotice}</div>}
+          </div>
+
+          {v2Aside}
+        </div>
+
+        {/* Passo 3 — metadados por foto */}
+        <div className="g">
+          <div className="hd">
+            <h3><StepV2 n={3} done={done} /> Metadados de cada foto</h3>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button onClick={generateWithAI} disabled={aiBusy || photos.length === 0} className="btn" style={{ padding: "7px 13px", fontSize: 11.5 }}>
+                {aiBusy ? "Gerando…" : "Gerar com IA"}
+              </button>
+              <button onClick={regenerateSuggestions} disabled={photos.length === 0} className="btn l" style={{ padding: "7px 13px", fontSize: 11.5 }}>
+                Gerar padrão
+              </button>
+            </div>
+          </div>
+          <div className="lab" style={{ fontSize: 11.5, marginTop: 6, lineHeight: 1.5 }}>
+            Título, descrição e palavras-chave para SEO local. A foto não sai do seu navegador; só as palavras-chave vão para a IA.
+          </div>
+          {aiMsg && <div style={{ fontSize: 11.5, color: "var(--acc)", marginTop: 6 }}>{aiMsg}</div>}
+
+          <div className="row c2" style={{ margin: "12px 0 0" }}>
+            <div className="s">
+              <span style={{ color: "var(--mut)", fontSize: 11 }}>Otimização da imagem</span>
+              <div className="tg" style={{ border: 0, fontSize: 12, padding: "7px 0", gap: 10 }}>
+                <span style={{ color: "var(--ink)" }}>
+                  Otimizar para o Google (recomendado)
+                  <small>Ajusta a resolução e gera um JPEG nas specs do GMB.</small>
+                </span>
+                <SwitchV2 checked={optimize} onChange={(v) => { setOptimize(v); resetProcessed(); }} label="Otimizar para o Google" />
+              </div>
+              <div className="tg" style={{ fontSize: 12, padding: "7px 0", gap: 10 }}>
+                <span style={{ color: "var(--ink)" }}>
+                  Melhorar automaticamente
+                  <small>Brilho, contraste e nitidez leves.</small>
+                </span>
+                <SwitchV2 checked={enhance} onChange={(v) => { setEnhance(v); resetProcessed(); }} label="Melhorar automaticamente" />
+              </div>
+            </div>
+            <div className="s">
+              <span style={{ color: "var(--acc)", fontSize: 11, fontWeight: 500 }}>Publicar/agendar na galeria do perfil</span>
+              {canGallery ? (
+                <>
+                  <select value={gmbLocation} onChange={(e) => setGmbLocation(e.target.value)} className="in gt-f" style={{ marginTop: 6 }}>
+                    {locations.map((l) => (
+                      <option key={l.location_name} value={l.location_name}>{l.title ?? l.location_name}</option>
+                    ))}
+                  </select>
+                  <Link href="/agendamento" style={{ display: "block", marginTop: 10, fontSize: 12, color: "var(--acc)" }}>
+                    Olhar calendário de postagens →
+                  </Link>
+                </>
+              ) : (
+                <div style={{ fontSize: 12, color: "var(--mut)", marginTop: 6, lineHeight: 1.5 }}>
+                  {loggedIn && !connected ? (
+                    <>
+                      Conecte o Google em{" "}
+                      <Link href="/agendamento" style={{ color: "var(--acc)", fontWeight: 500 }}>Agendamento</Link>{" "}
+                      para publicar ou agendar fotos direto na galeria do seu perfil.
+                    </>
+                  ) : (
+                    "Sincronize seus perfis do Google para publicar ou agendar fotos direto na galeria."
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {actionMsg && <div className={`gt-note ${actionMsg.type === "ok" ? "ok" : "b"}`} style={{ marginTop: 12 }}>{actionMsg.text}</div>}
+
+          {photos.length === 0 && (
+            <div className="s" style={{ marginTop: 12, padding: "28px 16px", textAlign: "center" }}>
+              <div style={{ fontSize: 13, color: "var(--ink)" }}>Nenhuma foto carregada ainda</div>
+              <span>Suba as fotos no passo 2. Os metadados de cada uma aparecem aqui, já com sugestões.</span>
+            </div>
+          )}
+
+          {photos.map((ph) =>
+            ph.id !== openPhoto?.id ? (
+              <div key={ph.id} className="s gt-mini" style={{ marginTop: 10 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ph.preview} alt="" />
+                <div style={{ minWidth: 0 }}>
+                  <span style={{ fontSize: 11 }}>
+                    {ph.file.name} · {mb(ph.file.size)} MB{ph.ready ? " · pronta" : ""}
+                  </span>
+                  <div style={{ fontSize: 12.5, color: "var(--ink)", marginTop: 2 }}>{ph.meta.title || "Sem título"}</div>
+                  <div style={{ fontSize: 11 }}>
+                    Sai como: <span className="gt-file">{slugJpgName(ph.meta.title, ph.file.name)}</span>
+                  </div>
+                </div>
+                <button onClick={() => setOpenId(ph.id)} className="btn l" style={{ padding: "6px 12px", fontSize: 11 }}>Abrir</button>
+              </div>
+            ) : (
+              <div key={ph.id} className="s" style={{ marginTop: 12, padding: 12 }}>
+                <div className="gt-img">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ph.preview} alt="" />
+                  {ph.ready && <span className="cp" style={{ position: "absolute", right: 10, top: 10, background: "var(--acc)", color: "#fff" }}>Pronta</span>}
+                </div>
+                <div className="hd" style={{ marginTop: 8 }}>
+                  <span style={{ fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {ph.file.name} · {mb(ph.file.size)} MB
+                  </span>
+                  <button onClick={() => removePhoto(ph.id)} className="gt-link" style={{ color: "#be123c" }}>Remover</button>
+                </div>
+                <div style={{ fontSize: 11, marginTop: 3 }}>
+                  Sai como: <span className="gt-file">{slugJpgName(ph.meta.title, ph.file.name)}</span>
+                </div>
+                {ph.ready && ph.blob && (
+                  <div style={{ fontSize: 11, marginTop: 2 }}>
+                    Otimizada: {ph.outW && ph.outH ? `${ph.outW}×${ph.outH}px · ` : ""}
+                    {mb(ph.blob.size, 2)} MB
+                    {isLowResolution(ph.outW ?? 0, ph.outH ?? 0) && (
+                      <span style={{ color: "#b45309" }}> · resolução baixa, o ideal é usar fotos maiores</span>
+                    )}
+                  </div>
+                )}
+                <span className="fd">Título</span>
+                <input value={ph.meta.title} onChange={(e) => updateMeta(ph.id, "title", e.target.value)} className="in gt-f" />
+                <span className="fd">Descrição</span>
+                <textarea
+                  value={ph.meta.description}
+                  onChange={(e) => updateMeta(ph.id, "description", e.target.value)}
+                  rows={2}
+                  className="in gt-f"
+                  style={{ lineHeight: 1.45, resize: "vertical" }}
+                />
+                <span className="fd">Palavras-chave (separadas por vírgula)</span>
+                <input value={ph.meta.keywords} onChange={(e) => updateMeta(ph.id, "keywords", e.target.value)} className="in gt-f" />
+                <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+                  <button onClick={() => downloadOne(ph)} disabled={!selected || processing} className={`btn gt-b${ph.ready ? " a" : ""}`}>
+                    {ph.ready ? <><CheckV2 /> Baixar</> : "Baixar"}
+                  </button>
+                  {canGallery && (
+                    <ActionButtonV2
+                      onClick={() => publishNow(ph)}
+                      disabled={!selected || busyId === ph.id}
+                      sending={ph.act === "sending" && ph.actKind === "publish"}
+                      done={ph.act === "published"}
+                      idleLabel="Publicar agora"
+                      doneLabel="Publicado"
+                      className="btn gt-b"
+                    />
+                  )}
+                </div>
+                {canGallery && (
+                  <>
+                    <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                      <DateTimePicker
+                        value={ph.scheduleWhen ?? ""}
+                        onChange={(v) => setPhotos((p) => p.map((x) => (x.id === ph.id ? { ...x, scheduleWhen: v } : x)))}
+                        marked={markedDays}
+                        className="flex-1 gt-dt"
+                      />
+                      <ActionButtonV2
+                        onClick={() => schedulePhoto(ph, ph.scheduleWhen ?? "")}
+                        disabled={!selected || busyId === ph.id}
+                        sending={ph.act === "sending" && ph.actKind === "schedule"}
+                        done={ph.act === "scheduled"}
+                        idleLabel="Agendar post"
+                        doneLabel="Agendado"
+                        className="btn l"
+                        style={{ width: 130, justifyContent: "center" }}
+                      />
+                    </div>
+                    <div style={{ marginTop: 8 }}>
+                      <button
+                        onClick={() => createPostWith(ph)}
+                        disabled={!selected || postBusy === ph.id || busyId === ph.id}
+                        className="btn l"
+                        style={{ width: "100%", justifyContent: "center" }}
+                      >
+                        {postBusy === ph.id ? "Preparando a foto…" : "Criar post com esta foto →"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ),
+          )}
+
+          {photos.length > 0 && (
+            <>
+              <div style={{ display: "flex", gap: 8, marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+                <button onClick={processAll} disabled={!selected || processing} className={`btn gt-b${done ? " a" : ""}`}>
+                  {processing ? "Processando…" : done ? <><CheckV2 /> Fotos processadas</> : "Processar fotos"}
+                </button>
+                <button onClick={downloadZip} disabled={!selected || processing} className="btn gt-b">
+                  Baixar todas (ZIP)
+                </button>
+              </div>
+              {!selected && <div style={{ fontSize: 12, color: "#b45309", marginTop: 8 }}>Defina a cidade no passo 1 primeiro.</div>}
+              {progress && <div style={{ fontSize: 12, color: "var(--mut)", marginTop: 8 }}>{progress}</div>}
+              {done && (
+                <div style={{ fontSize: 12, color: "var(--acc)", marginTop: 8 }}>
+                  Pronto. Suas fotos estão geotaggadas e prontas para o GMB.
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -970,4 +1340,71 @@ function triggerDownload(blob: Blob, filename: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ── Peças do visual novo (v2) ───────────────────────────────────────────────
+
+function CheckV2() {
+  return (
+    <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+function StepV2({ n, done }: { n: number; done: boolean }) {
+  return <span className={`stp${done ? " dn" : ""}`}>{done ? <CheckV2 /> : n}</span>;
+}
+
+function SwitchV2({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <span
+      className={`sw${checked ? "" : " off"}`}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      tabIndex={0}
+      onClick={() => onChange(!checked)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onChange(!checked);
+        }
+      }}
+    />
+  );
+}
+
+function ActionButtonV2({
+  onClick,
+  disabled,
+  sending,
+  done,
+  idleLabel,
+  doneLabel,
+  className,
+  style,
+}: {
+  onClick: () => void;
+  disabled: boolean;
+  sending: boolean;
+  done: boolean;
+  idleLabel: string;
+  doneLabel: string;
+  className: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`${className}${done ? " a" : ""}`}
+      style={{ position: "relative", overflow: "hidden", ...(done ? { color: "#fff" } : {}), ...style }}
+    >
+      {sending && <span className="progress-fill absolute inset-y-0 left-0 bg-white/25" aria-hidden />}
+      <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 6 }}>
+        {sending ? "Enviando…" : done ? <><CheckV2 /> {doneLabel}</> : idleLabel}
+      </span>
+    </button>
+  );
 }

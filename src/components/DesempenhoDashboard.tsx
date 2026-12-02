@@ -7,16 +7,16 @@ import MetricChart from "@/components/MetricChart";
 import ProfileStrengthCard from "@/components/ProfileStrengthCard";
 import { useActiveProfile, initActiveProfile } from "@/lib/profileStore";
 
-interface Kpi { current: number; previous: number; change: number | null; changeYoY?: number | null }
-interface EngMetric { key: string; label: string; value: number; changeYoY: number | null; series: number[] }
-interface Review {
+export interface Kpi { current: number; previous: number; change: number | null; changeYoY?: number | null }
+export interface EngMetric { key: string; label: string; value: number; changeYoY: number | null; series: number[] }
+export interface Review {
   total: number;
   average: number;
   newThisWeek: number;
   daysSinceLast: number | null;
   latest: { author: string; stars: number; comment: string; createTime: string }[];
 }
-interface Report {
+export interface Report {
   periodDays: number;
   range: { start: string; end: string };
   kpis: {
@@ -257,7 +257,7 @@ export default function DesempenhoDashboard({
 }
 
 // Abrevia números grandes como o app do Google: 119000 -> "119 mil".
-function fmtK(n: number): string {
+export function fmtK(n: number): string {
   if (n >= 1_000_000) return (n / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mi";
   if (n >= 1_000) return (n / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil";
   return n.toLocaleString("pt-BR");
@@ -881,7 +881,7 @@ function fmt(iso: string) {
   return `${d}/${m}/${y}`;
 }
 
-function buildInsights(r: Report): string[] {
+export function buildInsights(r: Report): string[] {
   const out: string[] = [];
   const imp = r.kpis.impressions.change;
   const calls = r.kpis.calls.change;

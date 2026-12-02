@@ -9,7 +9,7 @@ const TIERS = [
   { v: "agencia4", label: "Agência 4" },
 ];
 
-export default function AdminTierSelect({ userId, tier }: { userId: string; tier: string }) {
+export default function AdminTierSelect({ userId, tier, v2 = false }: { userId: string; tier: string; v2?: boolean }) {
   const router = useRouter();
   const [value, setValue] = useState(tier);
   const [saving, setSaving] = useState(false);
@@ -38,7 +38,8 @@ export default function AdminTierSelect({ userId, tier }: { userId: string; tier
       value={value}
       onChange={(e) => change(e.target.value)}
       disabled={saving}
-      className="rounded-lg border border-border bg-white px-2 py-1 text-xs outline-none focus:border-brand disabled:opacity-60"
+      className={v2 ? "btn l" : "rounded-lg border border-border bg-white px-2 py-1 text-xs outline-none focus:border-brand disabled:opacity-60"}
+      style={v2 ? { padding: "6px 9px", cursor: "pointer", outline: "none", opacity: saving ? 0.6 : 1 } : undefined}
       title="Plano do usuário"
     >
       {TIERS.map((t) => (
