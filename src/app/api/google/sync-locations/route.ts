@@ -17,10 +17,12 @@ export async function POST() {
     const accounts = await listAccounts(accessToken);
 
     let count = 0;
+    const seen = new Set<string>();
     for (const acc of accounts) {
       const locations = await listLocations(accessToken, acc.name);
       for (const loc of locations) {
         const fullName = `${acc.name}/${loc.name}`;
+        seen.add(fullName);
         const addr = loc.storefrontAddress;
         const address = addr
           ? [addr.addressLines?.join(", "), addr.locality, addr.administrativeArea]
@@ -35,7 +37,25 @@ export async function POST() {
       }
     }
 
-    return NextResponse.json({ ok: true, count, accounts: accounts.length });
+    // Poda: remove as empresas que o Google não devolve mais (ex.: a conta
+    // perdeu o acesso de admin). Só poda se veio ao menos uma empresa, para
+    // que uma resposta vazia por engano não apague a lista inteira.
+    let removed = 0;
+    if (seen.size > 0) {
+      const { data: existing } = await supabase
+        .from("gmb_locations")
+        .select("id, location_name")
+        .eq("user_id", user.id);
+      const stale = (existing ?? [])
+        .filter((r) => !seen.has((r as { location_name: string }).location_name))
+        .map((r) => (r as { id: string }).id);
+      if (stale.length > 0) {
+        await supabase.from("gmb_locations").delete().in("id", stale);
+        removed = stale.length;
+      }
+    }
+
+    return NextResponse.json({ ok: true, count, removed, accounts: accounts.length });
   } catch (e) {
     const message = e instanceof Error ? e.message : "erro";
     if (/ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient authentication scopes|PERMISSION_DENIED/i.test(message)) {

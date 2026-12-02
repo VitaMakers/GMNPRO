@@ -23,12 +23,27 @@ interface Prospect {
 type Saved = { term: string; city: string; items: Prospect[] };
 const STORE = "gmn_prospeccao_ultima";
 
+/**
+ * Telefone no padrão brasileiro e seguro para o Excel. O número vem do Google
+ * começando com "+" (ex.: "+55 12 99237-3028"), e o Excel lê qualquer célula
+ * iniciada por "+", "=" ou "-" como fórmula — por isso vira uma conta errada.
+ * Aqui tiramos o "+55" e formatamos como "(12) 99237-3028" (texto puro).
+ */
+function telBR(raw: string | null): string {
+  if (!raw) return "";
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("55") && d.length > 11) d = d.slice(2); // tira o código do país
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return d; // formato inesperado: ao menos sem o "+", então o Excel não trata como fórmula
+}
+
 /** Monta o CSV (separador ";" e BOM, para abrir certo no Excel em português). */
 function toCsv(items: Prospect[]): string {
   const esc = (v: string | number | null | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const head = ["Posição", "Empresa", "Categoria", "Telefone", "Endereço", "Site", "Nota", "Avaliações", "Perfil reivindicado", "Google Maps"];
   const rows = items.map((p) => [
-    p.rank, p.name, p.category, p.phone, p.address, p.website,
+    p.rank, p.name, p.category, telBR(p.phone), p.address, p.website,
     p.rating != null ? p.rating.toLocaleString("pt-BR") : "", p.reviews ?? "",
     p.claimed == null ? "" : p.claimed ? "Sim" : "Não", p.mapsUrl,
   ].map(esc).join(";"));
