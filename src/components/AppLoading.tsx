@@ -1,9 +1,19 @@
+import { cookies } from "next/headers";
+import AppLoadingV2 from "./AppLoadingV2";
+
 /**
  * Esqueleto de carregamento das abas do app. Renderizado instantaneamente pelo
  * Next (loading.tsx / Suspense) enquanto o servidor busca os dados — dá sensação
  * de resposta imediata ao trocar de aba.
+ *
+ * Quem usa o visual novo (v2) recebe um esqueleto com a barra lateral e o topo
+ * no lugar (cookie `gmn_v2`, gravado pelo ShellV2), para a navegação não "piscar".
+ * Os demais continuam com o esqueleto do visual antigo.
  */
-export default function AppLoading({ title }: { title?: string }) {
+export default async function AppLoading({ title }: { title?: string }) {
+  const jar = await cookies();
+  if (jar.get("gmn_v2")?.value === "1") return <AppLoadingV2 title={title} />;
+
   return (
     <div className="min-h-screen">
       {/* barra superior */}
