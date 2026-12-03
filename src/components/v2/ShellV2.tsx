@@ -28,7 +28,6 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { href: "/checklist", label: "Análise Completa", icon: "check" },
     { href: "/protecao", label: "Proteção", icon: "shield" },
     { href: "/pesquisar-categoria", label: "Categorias", icon: "tag" },
-    { href: "/cards", label: "Cards", icon: "qr" },
   ] },
   { group: "Conteúdo", items: [
     { href: "/agendamento", label: "Agendamentos", icon: "cal" },
@@ -228,7 +227,7 @@ export default function ShellV2({
                 {g.items.map((i) => {
                   const on = pathname === i.href || pathname.startsWith(i.href + "/");
                   return (
-                    <Link key={i.href} href={i.href} className={`nv${on ? " on" : ""}`} data-t={i.label} aria-label={i.label} aria-current={on ? "page" : undefined}>
+                    <Link key={i.href} href={i.href} className={`nv${on ? " on" : ""}`} title={prefs.open ? undefined : i.label} aria-label={i.label} aria-current={on ? "page" : undefined}>
                       <Icon name={i.icon} size={14} />
                       <span>{i.label}</span>
                     </Link>
