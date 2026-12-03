@@ -5,8 +5,8 @@ import type { Access } from "./access";
  * Hoje só a conta de teste (admin). Para liberar para todo mundo depois do
  * teste, basta trocar esta função para `return true`.
  */
-export function isUiV2(access: Pick<Access, "status">): boolean {
-  return access.status === "admin";
+export function isUiV2(access: Pick<Access, "status" | "uiV2">): boolean {
+  return access.uiV2 === true || access.status === "admin";
 }
 
 export interface ShellV2Props {

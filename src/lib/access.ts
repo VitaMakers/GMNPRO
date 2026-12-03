@@ -19,11 +19,20 @@ export interface Access {
   accountId: string;
   /** true quando o usuário é membro da equipe de outra conta (não o dono). */
   isMember?: boolean;
+  /** true quando a conta deve enxergar o visual novo (v2): admin ou lista de teste. */
+  uiV2?: boolean;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
 // Após o teste, a conta é mantida por este período antes da exclusão automática.
 export const GRACE_DAYS = 90; // 3 meses
+
+// Contas que enxergam o visual novo (v2) ALÉM do admin — lista de teste.
+// Configurável por UI_V2_EMAILS (separada por vírgula); padrão: conta de teste.
+const UI_V2_EMAILS = (process.env.UI_V2_EMAILS || "vitabranding.co@gmail.com")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
 
 /**
  * Decide se o usuário tem acesso ao app:
@@ -39,8 +48,10 @@ export async function getAccess(
   email?: string | null,
   opts?: { meta?: Record<string, unknown> | null },
 ): Promise<Access> {
+  const previewV2 = !!email && UI_V2_EMAILS.includes(email.toLowerCase());
+
   if (email && ADMIN_EMAILS.includes(email.toLowerCase())) {
-    return { allowed: true, trial: false, daysLeft: 0, status: "admin", tier: "agencia4", entitlements: ADMIN_ENTITLEMENTS, accountId: userId };
+    return { allowed: true, trial: false, daysLeft: 0, status: "admin", tier: "agencia4", entitlements: ADMIN_ENTITLEMENTS, accountId: userId, uiV2: true };
   }
 
   // Equipe: se este usuário é membro de outra conta, herda o plano do dono.
@@ -84,7 +95,7 @@ export async function getAccess(
 
   const tier = (sub?.tier as string) ?? "essencial";
   const ent = entitlementsFor(tier);
-  const base = { tier, entitlements: ent, accountId, isMember };
+  const base = { tier, entitlements: ent, accountId, isMember, uiV2: previewV2 };
 
   if (sub?.manual_access) return { allowed: true, trial: false, daysLeft: 0, status: "comp", ...base };
   const status = (sub?.status as string) ?? null;
