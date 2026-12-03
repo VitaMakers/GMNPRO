@@ -96,6 +96,9 @@ export default function ShellV2({
       const raw = localStorage.getItem(PREF);
       if (raw) setPrefs({ ...DEF, ...(JSON.parse(raw) as Partial<Prefs>) });
     } catch { /* ignora */ }
+    // Marca este navegador como "visual novo" para o esqueleto de carregamento
+    // (loading.tsx / AppLoading) mostrar a barra lateral no lugar ao trocar de aba.
+    try { document.cookie = "gmn_v2=1; path=/; max-age=2592000; samesite=lax"; } catch { /* ignora */ }
     setReady(true);
     setNow(new Date());
   }, []);
