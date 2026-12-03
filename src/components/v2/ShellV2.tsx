@@ -87,6 +87,8 @@ export default function ShellV2({
   const [ready, setReady] = useState(false);
   const [isAffiliate, setIsAffiliate] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
+  // Tooltip do menu recolhido (posicionado por JS, fora da área que rola).
+  const [tip, setTip] = useState<{ label: string; x: number; y: number } | null>(null);
 
   // Preferências visuais (ficam só neste navegador).
   useEffect(() => {
@@ -227,7 +229,19 @@ export default function ShellV2({
                 {g.items.map((i) => {
                   const on = pathname === i.href || pathname.startsWith(i.href + "/");
                   return (
-                    <Link key={i.href} href={i.href} className={`nv${on ? " on" : ""}`} title={prefs.open ? undefined : i.label} aria-label={i.label} aria-current={on ? "page" : undefined}>
+                    <Link
+                      key={i.href}
+                      href={i.href}
+                      className={`nv${on ? " on" : ""}`}
+                      aria-label={i.label}
+                      aria-current={on ? "page" : undefined}
+                      onMouseEnter={(e) => {
+                        if (prefs.open) return;
+                        const r = e.currentTarget.getBoundingClientRect();
+                        setTip({ label: i.label, x: r.right + 10, y: r.top + r.height / 2 });
+                      }}
+                      onMouseLeave={() => setTip(null)}
+                    >
                       <Icon name={i.icon} size={14} />
                       <span>{i.label}</span>
                     </Link>
@@ -346,6 +360,9 @@ export default function ShellV2({
           {children}
         </div>
       </div>
+      {tip && !prefs.open && (
+        <div className="railtip" style={{ top: tip.y, left: tip.x }} aria-hidden="true">{tip.label}</div>
+      )}
     </div>
   );
 }
