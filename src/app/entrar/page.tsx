@@ -38,8 +38,6 @@ export default function EntrarPage() {
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
-        scopes: "https://www.googleapis.com/auth/business.manage",
-        queryParams: { access_type: "offline", prompt: "consent" },
       },
     });
     if (error) {
