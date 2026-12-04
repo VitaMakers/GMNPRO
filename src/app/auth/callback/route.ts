@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   if (!code) return NextResponse.redirect(new URL("/entrar?error=sem_codigo", base));
 
   // A resposta de redirecionamento recebe os cookies da sessão.
-  const response = NextResponse.redirect(new URL("/agendamento", base));
+  const response = NextResponse.redirect(new URL("/inicio", base));
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

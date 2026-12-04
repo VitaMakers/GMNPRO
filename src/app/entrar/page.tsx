@@ -67,7 +67,7 @@ export default function EntrarPage() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        router.push("/agendamento");
+        router.push("/inicio");
         router.refresh();
         return;
       }

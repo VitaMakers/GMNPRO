@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       line_items: [{ price: price.id, quantity: 1 }],
       metadata: { user_id: userId, tier, plan: "mensal", founding: "1" },
       subscription_data: { metadata: { user_id: userId, tier, plan: "mensal" } },
-      after_completion: { type: "redirect", redirect: { url: (process.env.APP_BASE_URL || new URL(request.url).origin) + "/desempenho" } },
+      after_completion: { type: "redirect", redirect: { url: (process.env.APP_BASE_URL || new URL(request.url).origin) + "/inicio" } },
     });
     // Já aplica o plano na conta (metadados + tabela).
     await admin.auth.admin.updateUserById(userId, { user_metadata: { plan_tier: tier, plan_chosen: true } });
