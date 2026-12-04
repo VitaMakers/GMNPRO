@@ -5,12 +5,32 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/BrandLogo";
 
+// Domínios de e-mail descartável / temporário mais usados por robôs de cadastro.
+// Não é exaustivo (a confirmação de e-mail é a proteção principal), mas barra os
+// mais comuns sem incomodar quem usa e-mail de verdade.
+const DISPOSABLE_DOMAINS = new Set([
+  "mailinator.com", "guerrillamail.com", "guerrillamail.info", "sharklasers.com",
+  "yopmail.com", "10minutemail.com", "tempmail.com", "temp-mail.org", "getnada.com",
+  "trashmail.com", "maildrop.cc", "dispostable.com", "fakeinbox.com", "maildrop.cc",
+  "mohmal.com", "throwawaymail.com", "mintemail.com", "tempr.email", "emailondeck.com",
+  "spam4.me", "mail.tm", "moakt.com", "inboxkitten.com", "burnermail.io", "lifo.ai",
+]);
+
+function emailDomainBlocked(email: string): boolean {
+  const at = email.lastIndexOf("@");
+  if (at < 0) return false;
+  const domain = email.slice(at + 1).trim().toLowerCase();
+  return DISPOSABLE_DOMAINS.has(domain);
+}
+
 export default function EntrarPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
+  // Campo-armadilha (honeypot): invisível para pessoas; robôs costumam preencher.
+  const [hp, setHp] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [msg, setMsg] = useState("");
@@ -52,6 +72,18 @@ export default function EntrarPage() {
     if (!email || password.length < 6) {
       setError("Informe um e-mail e uma senha de pelo menos 6 caracteres.");
       return;
+    }
+    // Cadastro: barra robô (honeypot preenchido) e e-mail descartável.
+    if (mode === "signup") {
+      if (hp.trim() !== "") {
+        // Provável robô: finge sucesso sem criar nada, para não dar pista.
+        setMsg("Conta criada! Se pedir confirmação por e-mail, confirme e volte para entrar.");
+        return;
+      }
+      if (emailDomainBlocked(email)) {
+        setError("Use um e-mail válido e permanente (e-mails descartáveis não são aceitos).");
+        return;
+      }
     }
     setLoading(true);
     const supabase = createClient();
@@ -139,6 +171,21 @@ export default function EntrarPage() {
                 className="mt-2.5 w-full border-0 border-b border-border bg-transparent pb-2 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-brand"
               />
             </label>
+
+            {/* Honeypot: invisível e fora da navegação; só robô preenche. */}
+            <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>
+              <label>
+                Não preencha este campo
+                <input
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  name="empresa_site"
+                  value={hp}
+                  onChange={(e) => setHp(e.target.value)}
+                />
+              </label>
+            </div>
 
             {mode === "signup" && (
               <label className="mt-7 block">
