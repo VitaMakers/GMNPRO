@@ -73,6 +73,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, items, credits: Math.max(0, credits - PROSPECT_CREDITS), charged: PROSPECT_CREDITS });
   } catch (e) {
     await refundCredits(adminDb, user.id, PROSPECT_CREDITS);
-    return NextResponse.json({ error: "falha", detail: e instanceof Error ? e.message : "erro na busca" }, { status: 502 });
+    // Loga o erro técnico real no servidor (para diagnóstico), mas NUNCA mostra
+    // o detalhe cru do provedor para o cliente.
+    const raw = e instanceof Error ? e.message : String(e);
+    console.error("[prospeccao] falha na busca DataForSEO:", raw);
+    const semSaldo = /\b402\b|40200|payment required|insufficient|balance/i.test(raw);
+    const detail = semSaldo
+      ? "A busca de empresas está temporariamente indisponível. Tente novamente em alguns minutos. Nenhum crédito foi cobrado."
+      : "Não foi possível concluir a busca agora. Tente novamente em instantes. Nenhum crédito foi cobrado.";
+    return NextResponse.json({ error: "falha", detail, credits }, { status: 502 });
   }
 }

@@ -92,6 +92,10 @@ export default function ProspeccaoTool({ credits: initialCredits, cost, v2 }: { 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (typeof data.credits === "number") setCredits(data.credits);
+        // Limpa a lista anterior para o erro não ficar junto de um resultado antigo.
+        setItems(null);
+        setSearched(null);
+        try { sessionStorage.removeItem(STORE); } catch { /* ignora */ }
         setError(data.detail || "Não foi possível buscar agora. Nenhum crédito foi cobrado.");
         return;
       }
@@ -101,6 +105,9 @@ export default function ProspeccaoTool({ credits: initialCredits, cost, v2 }: { 
       if (typeof data.credits === "number") setCredits(data.credits);
       try { sessionStorage.setItem(STORE, JSON.stringify({ term: term.trim(), city: city.trim(), items: list } satisfies Saved)); } catch { /* ignora */ }
     } catch {
+      setItems(null);
+      setSearched(null);
+      try { sessionStorage.removeItem(STORE); } catch { /* ignora */ }
       setError("Falha de conexão. Nenhum crédito foi cobrado.");
     } finally {
       setLoading(false);
