@@ -23,8 +23,10 @@ const LockIcon = ({ size = 12 }: { size?: number }) => (
   </svg>
 );
 
-export default function SolucoesV2({ agencyName, isAdmin = true, unlocked = SIGNA_UNLOCKED }: { agencyName: string; isAdmin?: boolean; unlocked?: boolean }) {
+export default function SolucoesV2({ agencyName, isAdmin = true, unlocked = SIGNA_UNLOCKED, comingSoon = false }: { agencyName: string; isAdmin?: boolean; unlocked?: boolean; comingSoon?: boolean }) {
   const [view, setView] = useState<"a" | "b">("a");
+  // Trocar de aba: a aba "Contratos e assinaturas" só abre para quem tem acesso.
+  const changeView = (v: "a" | "b") => { if (v === "b" && !unlocked) return; setView(v); };
   // /solucoes?deal=<id> (vindo do Pipeline), ?novo=1 ou ?signa=1 abrem direto a Signa.
   useEffect(() => {
     if (unlocked && /[?&](deal|novo|signa)=/.test(window.location.search)) setView("b");
@@ -45,11 +47,11 @@ export default function SolucoesV2({ agencyName, isAdmin = true, unlocked = SIGN
       />
       <Seg
         value={view}
-        onChange={setView}
+        onChange={changeView}
         style={{ marginBottom: 14 }}
         options={[
           { value: "a", label: "Soluções" },
-          { value: "b", label: <>{unlocked ? null : <LockIcon />}Contratos e assinaturas</> },
+          { value: "b", label: <>{unlocked ? null : <LockIcon />}Contratos e assinaturas{comingSoon ? <span className="au m" style={{ marginLeft: 6 }}>em breve</span> : null}</> },
         ]}
       />
 
@@ -75,7 +77,7 @@ export default function SolucoesV2({ agencyName, isAdmin = true, unlocked = SIGN
                     <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" /><path d="M14 3v5h5M8 16c1.5-3 2.5 2 4-1s2 1 4 0" />
                   </svg>
                 </span>
-                <span>{unlocked ? <span className="cp">{isAdmin ? "liberada · administrador" : "ativa"}</span> : <span className="au m">bloqueada</span>}</span>
+                <span>{unlocked ? <span className="cp">{isAdmin ? "liberada · administrador" : "ativa"}</span> : <span className="au m">{comingSoon ? "em breve" : "bloqueada"}</span>}</span>
               </div>
               <h3 style={{ marginTop: 12, fontSize: 17 }}>Contratos e assinaturas</h3>
               <div className="lab" style={{ fontSize: 12, lineHeight: 1.5, marginTop: 4 }}>
@@ -107,6 +109,8 @@ export default function SolucoesV2({ agencyName, isAdmin = true, unlocked = SIGN
                     <span className="btn a" role="button" style={{ flex: 1, justifyContent: "center", cursor: "pointer" }} onClick={() => openSigna("c")}>Abrir</span>
                     <span className="btn l" role="button" style={{ cursor: "pointer" }} onClick={() => openSigna("g")}>Gerenciar</span>
                   </div>
+                ) : comingSoon ? (
+                  <span className="btn l" aria-disabled="true" style={{ width: "100%", justifyContent: "center", cursor: "default", opacity: 0.7 }}>Em breve</span>
                 ) : (
                   <span className="btn a" role="button" style={{ width: "100%", justifyContent: "center", cursor: "pointer" }} onClick={() => setPay(true)}>Contratar por R$ 19,90/mês</span>
                 )}
@@ -148,6 +152,14 @@ export default function SolucoesV2({ agencyName, isAdmin = true, unlocked = SIGN
           )}
           <SignaApp key={sub} agencyName={agencyName} initialSub={sub} persistedNotice={onPersisted} />
         </>
+      ) : comingSoon ? (
+        <div className="g" style={{ maxWidth: 640, margin: "30px auto", textAlign: "center", padding: 34 }}>
+          <span style={{ width: 58, height: 58, borderRadius: 99, background: "var(--sub)", display: "inline-grid", placeItems: "center" }}><LockIcon size={24} /></span>
+          <h3 style={{ fontSize: 20, marginTop: 14 }}>Em breve</h3>
+          <p className="lab" style={{ fontSize: 13, lineHeight: 1.55, margin: "8px auto 0", maxWidth: 460 }}>
+            Contratos e assinaturas está em testes finais e será liberado em breve. Avisaremos assim que estiver disponível para a sua conta.
+          </p>
+        </div>
       ) : (
         <div className="g" style={{ maxWidth: 640, margin: "30px auto", textAlign: "center", padding: 34 }}>
           <span style={{ width: 58, height: 58, borderRadius: 99, background: "var(--sub)", display: "inline-grid", placeItems: "center" }}><LockIcon size={24} /></span>
