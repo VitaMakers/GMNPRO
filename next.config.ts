@@ -11,6 +11,10 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-DNS-Prefetch-Control", value: "on" },
   { key: "Permissions-Policy", value: "camera=(), microphone=()" },
+  // Impede que o site seja embutido (iframe) em outro domínio — versão moderna
+  // do X-Frame-Options. Só restringe quem pode "emoldurar" o nosso site; não
+  // afeta scripts/estilos nem o que o próprio site carrega (Stripe, Maps, etc.).
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
 ];
 
 const nextConfig: NextConfig = {
