@@ -185,6 +185,11 @@
  linear-gradient(120deg,#9fb0b2,#c4cdcc 45%,#a9bab8)}
 .v2.dk .bgx{filter:brightness(.42) saturate(.9)}
 .v2 .shell{max-width:1260px;gap:16px;padding:14px}
+/* Telas grandes/ultrawide: alarga o conteúdo para não virar um "corredor"
+   estreito no meio com vazios enormes nas laterais. */
+@media (min-width:1600px){.v2 .shell{max-width:1440px}}
+@media (min-width:1920px){.v2 .shell{max-width:1640px}}
+@media (min-width:2300px){.v2 .shell{max-width:1860px}}
 .v2 .g{background:var(--card);border:1.5px solid rgba(255,255,255,calc(.5*var(--glass) + .12));backdrop-filter:blur(calc(26px*var(--glass))) saturate(1.15);-webkit-backdrop-filter:blur(calc(26px*var(--glass))) saturate(1.15);box-shadow:0 14px 34px -22px rgba(10,20,30,.55);border-radius:20px;padding:16px}
 .v2.dk .g{border-color:rgba(255,255,255,.14)}
 .v2 .lab,.v2 .ph p,.v2 .top small{color:var(--mut)}
