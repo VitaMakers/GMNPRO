@@ -220,7 +220,19 @@ export default function ShellV2({
       <div className="bgx" />
       <div className="shell">
         <nav className={`rail${prefs.open ? " open" : ""}`} aria-label="Menu principal">
-          <div className="rlogo" title={prefs.open ? "Recolher menu" : "Abrir menu"} onClick={() => save({ open: !prefs.open })} role="button">
+          <div
+            className="rlogo"
+            title={prefs.open ? "Recolher menu" : "Abrir menu"}
+            onClick={() => save({ open: !prefs.open })}
+            role="button"
+            aria-label={prefs.open ? "Recolher menu" : "Abrir menu"}
+            onMouseEnter={(e) => {
+              if (prefs.open) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              setTip({ label: "Abrir menu", x: r.right + 10, y: r.top + r.height / 2 });
+            }}
+            onMouseLeave={() => setTip(null)}
+          >
             <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
           </div>
           <span className="nub" title="Abrir ou recolher o menu" onClick={() => save({ open: !prefs.open })} />
