@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       subscription_data,
       client_reference_id: user.id,
       allow_promotion_codes: true,
-      success_url: `${base}/agendamento?assinado=1`,
+      success_url: `${base}/inicio?assinado=1`,
       cancel_url: `${base}/assinar`,
     });
 

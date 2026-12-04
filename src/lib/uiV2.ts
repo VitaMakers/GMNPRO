@@ -2,11 +2,12 @@ import type { Access } from "./access";
 
 /**
  * Visual novo (v2): quem enxerga.
- * Hoje só a conta de teste (admin). Para liberar para todo mundo depois do
- * teste, basta trocar esta função para `return true`.
+ * Liberado para TODAS as contas. O gate por conta (access.uiV2 / admin) fica
+ * aqui caso seja preciso restringir de novo no futuro — basta voltar a função
+ * para `return access.uiV2 === true || access.status === "admin";`.
  */
-export function isUiV2(access: Pick<Access, "status" | "uiV2">): boolean {
-  return access.uiV2 === true || access.status === "admin";
+export function isUiV2(_access: Pick<Access, "status" | "uiV2">): boolean {
+  return true;
 }
 
 export interface ShellV2Props {
