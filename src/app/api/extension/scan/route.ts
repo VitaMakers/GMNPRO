@@ -14,20 +14,40 @@ export async function GET(request: Request) {
   const { data } = await supabase.from("extension_scans").select("report, name, created_at, raw").eq("user_id", user.id).eq("id", id).maybeSingle();
   if (!data) return NextResponse.json({ error: "nao_encontrado" }, { status: 404 });
 
-  // A extensão lê o painel do Google Maps, que não traz as coordenadas (lat/lng).
-  // Sem elas o mapa de "Localização" fica vazio. Buscamos as coordenadas no
-  // Google Places pelo nome + endereço para o mapa sempre aparecer.
+  // A extensão lê o painel do Google Maps (DOM), que não traz coordenadas e às
+  // vezes captura o endereço errado (o do próprio usuário, um bloco vizinho…).
+  // Conferimos a empresa no Google Places PELO NOME: se o nome oficial bater,
+  // usamos o endereço + coordenadas autoritativos do Google. Assim o mapa
+  // sempre aparece e nunca mostramos um endereço trocado.
   const report = data.report as AuditReport | undefined;
   const place = report?.place;
-  if (place && (place.lat == null || place.lng == null) && place.name) {
+  const norm = (s: string) =>
+    s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const needsGeo = !!place && (place.lat == null || place.lng == null);
+  if (place && place.name && (needsGeo || place.address)) {
     try {
       const geo = await lookupPlace([place.name, place.address].filter(Boolean).join(" "));
-      if (geo?.lat != null && geo?.lng != null) {
-        place.lat = geo.lat;
-        place.lng = geo.lng;
+      if (geo) {
+        const a = norm(place.name);
+        const b = geo.name ? norm(geo.name) : "";
+        // Nome confere se um contém o outro (tolera "Loja X" vs "Loja X - Centro").
+        const nameMatches = !!b && (a === b || a.includes(b) || b.includes(a));
+        if (nameMatches) {
+          // Google é a fonte autoritativa para endereço e coordenadas.
+          if (geo.address) place.address = geo.address;
+          if (geo.lat != null && geo.lng != null) {
+            place.lat = geo.lat;
+            place.lng = geo.lng;
+          }
+        } else if (needsGeo && geo.lat != null && geo.lng != null) {
+          // Nome não bateu: não troca o endereço (pode ser outra empresa), mas
+          // ainda aproveita as coordenadas só para o mapa não ficar vazio.
+          place.lat = geo.lat;
+          place.lng = geo.lng;
+        }
       }
     } catch {
-      /* best-effort: se não achar, o mapa segue mostrando "sem coordenadas" */
+      /* best-effort: se não achar, segue com o que a extensão capturou */
     }
   }
 

@@ -6,6 +6,7 @@
 const BASE = "https://places.googleapis.com/v1";
 
 export interface PlacesInfo {
+  name?: string; // nome oficial no Google (para conferir se bate com o buscado)
   rating?: number; reviewCount?: number; category?: string; address?: string;
   phone?: string; website?: string; hasHours?: boolean; photoCount?: number;
   photoName?: string; businessStatus?: string; description?: string;
@@ -38,6 +39,7 @@ export async function lookupPlace(query: string): Promise<PlacesInfo | null> {
     const dr = await fetch(`${BASE}/places/${id}?languageCode=pt-BR`, { headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": fields } });
     if (!dr.ok) return null;
     const d = (await dr.json()) as {
+      displayName?: { text?: string };
       formattedAddress?: string; primaryTypeDisplayName?: { text: string }; primaryType?: string;
       nationalPhoneNumber?: string; internationalPhoneNumber?: string; websiteUri?: string;
       rating?: number; userRatingCount?: number; regularOpeningHours?: { weekdayDescriptions?: string[] };
@@ -45,6 +47,7 @@ export async function lookupPlace(query: string): Promise<PlacesInfo | null> {
       googleMapsUri?: string; location?: { latitude?: number; longitude?: number };
     };
     return {
+      name: d.displayName?.text,
       rating: d.rating, reviewCount: d.userRatingCount,
       category: d.primaryTypeDisplayName?.text ?? d.primaryType,
       address: d.formattedAddress, phone: d.nationalPhoneNumber ?? d.internationalPhoneNumber,
