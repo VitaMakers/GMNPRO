@@ -8,7 +8,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getValidAccessToken } from "./google/token";
-import { listReviewsFull, postReviewReply } from "./google/reviews";
+import { listReviewsFull, fetchUnansweredReviews, postReviewReply } from "./google/reviews";
 import { generateReply, systemProvider, type Provider } from "./ai";
 import { decryptSecret } from "./crypto";
 import { blockedUserIds } from "./subscriptionAccess";
@@ -43,6 +43,8 @@ export async function runAutoReplies(
     positivesOnly?: boolean;
     dryRun?: boolean;
     maxReplies?: number;
+    deep?: boolean;
+    locFilter?: string;
   } = {},
 ): Promise<{
   profiles: number;
@@ -70,9 +72,15 @@ export async function runAutoReplies(
   // backfill em lotes (ex.: 10 em 10). Como o backfill não move a linha de
   // corte e pula as já respondidas, cada disparo pega as próximas da fila.
   const maxReplies = typeof opts.maxReplies === "number" && opts.maxReplies > 0 ? opts.maxReplies : 0;
-  const fullScan = !!opts.full || backfill; // cobre todos os perfis, ignora throttle
+  // deep = modo "fila/dreno": varre TODO o histórico só de NÃO respondidas
+  // (fetchUnansweredReviews), para zerar um acúmulo antigo aos poucos. Ignora a
+  // linha de corte (como o backfill) e nunca mexe no ciclo normal. As já
+  // respondidas são sempre puladas (vêm filtradas da origem e por `replied`).
+  const deep = !!opts.deep;
+  const locFilter = (opts.locFilter ?? "").trim().toLowerCase();
+  const fullScan = !!opts.full || backfill || deep; // cobre todos os perfis, ignora throttle
   const maxProfiles = opts.maxProfiles ?? (fullScan ? SWEEP_MAX_PROFILES : MAX_PROFILES);
-  const perProfileCap = backfill ? 100 : MAX_PER_PROFILE;
+  const perProfileCap = backfill || deep ? 100 : MAX_PER_PROFILE;
   const nowIso = new Date().toISOString();
   const cutoff = new Date(Date.now() - THROTTLE_MS).toISOString();
   let wouldReply = 0;
@@ -103,7 +111,27 @@ export async function runAutoReplies(
   // Tira os bloqueados ANTES de limitar e sorteia a ordem: assim contas
   // bloqueadas ou perfis com erro não ocupam sempre as mesmas vagas e deixam
   // os demais sem atendimento.
-  const settings = candidates.filter((s) => !blocked.has(s.user_id));
+  let settings = candidates.filter((s) => !blocked.has(s.user_id));
+  // Filtro por ficha (modo fila/análise): casa com um trecho do location_name
+  // OU do título do perfil (ex.: "horse"). Busca os títulos numa só consulta.
+  if (locFilter) {
+    const names = settings.map((s) => s.location_name);
+    const { data: locs } = await admin
+      .from("gmb_locations")
+      .select("location_name, title")
+      .in("location_name", names);
+    const titleOf = new Map(
+      ((locs as { location_name: string; title: string | null }[] | null) ?? []).map((l) => [
+        l.location_name,
+        (l.title ?? "").toLowerCase(),
+      ]),
+    );
+    settings = settings.filter(
+      (s) =>
+        s.location_name.toLowerCase().includes(locFilter) ||
+        (titleOf.get(s.location_name) ?? "").includes(locFilter),
+    );
+  }
   for (let i = settings.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [settings[i], settings[j]] = [settings[j], settings[i]];
@@ -119,17 +147,24 @@ export async function runAutoReplies(
     // avaliações recentes (últimas 24h) respondidas, sem precisar fazer manual.
     // O histórico mais antigo que 24h continua sendo ignorado.
     const boundary = s.auto_reply_last_run;
-    const boundaryMs = backfill
-      ? Date.now() - backfillDays * 86_400_000
-      : boundary
-        ? new Date(boundary).getTime()
-        : Date.now() - FIRST_RUN_LOOKBACK_MS;
+    // deep (fila): sem linha de corte — vale todo o histórico (boundary 0).
+    const boundaryMs = deep
+      ? 0
+      : backfill
+        ? Date.now() - backfillDays * 86_400_000
+        : boundary
+          ? new Date(boundary).getTime()
+          : Date.now() - FIRST_RUN_LOOKBACK_MS;
 
     try {
       const token = await getValidAccessToken(admin, s.user_id);
-      // No backfill paginamos (perfis movimentados têm não respondidas além da
-      // 1ª página); no ciclo normal, 1 página (rápido).
-      const reviews = await listReviewsFull(token, s.location_name, backfill ? 12 : 1);
+      // deep (fila): busca SÓ as não respondidas em todo o histórico (até 60
+      // páginas) — alcança o acúmulo antigo que não cabe nas primeiras páginas.
+      // backfill: pagina 12 (perfis movimentados têm não respondidas além da 1ª
+      // página). Ciclo normal: 1 página (rápido).
+      const reviews = deep
+        ? await fetchUnansweredReviews(token, s.location_name, 60)
+        : await listReviewsFull(token, s.location_name, backfill ? 12 : 1);
 
       // Apenas NOVAS (criadas após a linha de corte), ainda sem resposta e NÃO
       // negativas (negativas nunca são respondidas automaticamente).
@@ -173,8 +208,8 @@ export async function runAutoReplies(
 
       if (novas.length === 0) {
         // Nada novo: avança a linha de corte para agora (não reprocessa à toa).
-        // No backfill não movemos a linha de corte (recuperação pontual).
-        if (!backfill) {
+        // No backfill/fila não movemos a linha de corte (recuperação pontual).
+        if (!backfill && !deep) {
           await admin
             .from("review_settings")
             .update({ auto_reply_last_run: nowIso })
@@ -185,10 +220,23 @@ export async function runAutoReplies(
       }
 
       // Respostas recentes já publicadas, para a IA não repetir.
-      const recentReplies = reviews
+      let recentReplies = reviews
         .filter((r) => r.replied && r.replyComment)
         .slice(0, 6)
         .map((r) => r.replyComment as string);
+      // No modo fila a origem só traz NÃO respondidas; puxamos 1 página do
+      // recente só para alimentar os exemplos "evite repetir".
+      if (deep && recentReplies.length === 0) {
+        try {
+          const recent = await listReviewsFull(token, s.location_name, 1);
+          recentReplies = recent
+            .filter((r) => r.replied && r.replyComment)
+            .slice(0, 6)
+            .map((r) => r.replyComment as string);
+        } catch {
+          /* exemplos são opcionais */
+        }
+      }
 
       const { data: loc } = await admin
         .from("gmb_locations")
@@ -256,8 +304,8 @@ export async function runAutoReplies(
         const retryFrom = Math.max(firstFailedMs, Date.now() - 12 * 3_600_000);
         if (retryFrom < new Date(nextBoundary).getTime()) nextBoundary = new Date(retryFrom).toISOString();
       }
-      // No backfill não movemos a linha de corte (não perturba o ciclo normal).
-      if (!backfill) {
+      // No backfill/fila não movemos a linha de corte (não perturba o ciclo normal).
+      if (!backfill && !deep) {
         await admin
           .from("review_settings")
           .update({ auto_reply_last_run: nextBoundary })

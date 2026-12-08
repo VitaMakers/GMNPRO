@@ -67,6 +67,24 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: true, mode: "counts", profiles: out, ranAt });
   }
 
+  // ?drain=1[&positives=0][&limit=N][&loc=<trecho>] : modo FILA. Varre todo o
+  // histórico só das NÃO respondidas e posta um lote por disparo, até zerar o
+  // acúmulo antigo. Não mexe na linha de corte nem no ciclo normal; nunca
+  // responde avaliação já respondida. positives padrão = 1 (só 4–5★); limit
+  // padrão = 15 por disparo; loc filtra por ficha (location_name ou título).
+  if (sp.get("drain") === "1") {
+    const positivesOnly = sp.get("positives") !== "0";
+    const maxReplies = Math.max(1, Math.min(200, Number(sp.get("limit") ?? 15) || 15));
+    const locFilter = sp.get("loc") ?? "";
+    try {
+      const result = await runAutoReplies(admin, { deep: true, positivesOnly, maxReplies, locFilter });
+      return NextResponse.json({ ok: true, mode: "drain", positivesOnly, limit: maxReplies, loc: locFilter, sweep: result, ranAt });
+    } catch (e) {
+      console.error("[cron/review-sweep drain] falha:", e instanceof Error ? e.message : e);
+      return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "erro", ranAt }, { status: 500 });
+    }
+  }
+
   const backfillDays = Math.max(0, Math.min(90, Number(sp.get("backfillDays") ?? sp.get("days") ?? 0) || 0));
   const positivesOnly = sp.get("positives") === "1" || sp.get("positivas") === "1";
   const dryRun = sp.get("dry") === "1";

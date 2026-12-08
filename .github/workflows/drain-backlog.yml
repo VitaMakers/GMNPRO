@@ -1,0 +1,68 @@
+name: Fila de respostas (dreno do acúmulo antigo)
+
+# Zera, AOS POUCOS e em HORÁRIOS DIFERENTES, o acúmulo de avaliações antigas
+# sem resposta (ex.: Horse BBQ, ~1.241). Cada disparo responde no máximo um
+# lote pequeno (padrão 15) das NÃO respondidas, só positivas (4–5★), varrendo
+# todo o histórico. Nunca responde avaliação já respondida e não mexe no ciclo
+# normal (publish 5min + varredura 2h continuam iguais).
+#
+# Roda 6x por dia em horas espaçadas (comportamento natural, sem rajada = sem
+# risco de spam). 6 x 15 = ~90 respostas/dia; o acúmulo do Horse zera em ~2
+# semanas. Ajuste `loc`/`limit` no disparo manual (aba Actions) quando quiser.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   - PROD_BASE_URL : URL de produção (ex.: https://app.vitamakers.com.br)
+#   - CRON_SECRET   : o mesmo valor que está no Vercel
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # 09h BRT
+    - cron: "0 14 * * *" # 11h BRT
+    - cron: "0 16 * * *" # 13h BRT
+    - cron: "0 18 * * *" # 15h BRT
+    - cron: "0 20 * * *" # 17h BRT
+    - cron: "0 22 * * *" # 19h BRT
+  workflow_dispatch:
+    inputs:
+      loc:
+        description: "Filtrar por ficha (trecho do nome/título). Vazio = todas."
+        required: false
+        default: "horse"
+      limit:
+        description: "Máximo de respostas por disparo"
+        required: false
+        default: "15"
+      positives:
+        description: "Só positivas (4–5★): 1 = sim, 0 = também negativas (se a ficha permitir)"
+        required: false
+        default: "1"
+
+concurrency:
+  group: drain-backlog
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ secrets.PROD_BASE_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      LOC: ${{ github.event.inputs.loc || 'horse' }}
+      LIMIT: ${{ github.event.inputs.limit || '15' }}
+      POSITIVES: ${{ github.event.inputs.positives || '1' }}
+    steps:
+      - name: Disparar /api/cron/review-sweep?drain=1
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Faltam os secrets PROD_BASE_URL e/ou CRON_SECRET."; exit 1
+          fi
+          URL="$BASE_URL/api/cron/review-sweep?drain=1&positives=$POSITIVES&limit=$LIMIT"
+          if [ -n "$LOC" ]; then URL="$URL&loc=$LOC"; fi
+          echo "Dreno -> loc='$LOC' limit=$LIMIT positives=$POSITIVES"
+          body=$(curl -sS --max-time 290 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -w $'\n%{http_code}' "$URL")
+          code=$(echo "$body" | tail -n1)
+          echo "$body" | sed '$d'
+          echo "HTTP $code"
+          test "$code" = "200"
