@@ -306,7 +306,11 @@ export default function ChecklistTool({
               {analyzing && <div className="lab" style={{ fontSize: 11.5, marginTop: 8 }}>Lendo o perfil no Google…</div>}
               {analyzed && failedBlocks.length > 0 && (
                 <div style={{ fontSize: 11.5, marginTop: 8, color: "#b45309", lineHeight: 1.5 }}>
-                  O Google não respondeu o bloco de <b>{failedBlocks.join(", ")}</b> nesta análise. Esses itens ficaram fora da nota. Clique em “Analisar de novo”.
+                  {profile && !profile.verified ? (
+                    <>Este perfil ainda <b>não está verificado no Google</b>. Por isso <b>{failedBlocks.join(", ")}</b> não são liberados pela API do Google e ficaram fora da nota. Verifique o perfil no Google para ativar esses dados — re-analisar não resolve enquanto ele não for verificado.</>
+                  ) : (
+                    <>O Google não respondeu o bloco de <b>{failedBlocks.join(", ")}</b> nesta análise (geralmente limite momentâneo do Google). Esses itens ficaram fora da nota. Clique em “Analisar de novo”.</>
+                  )}
                 </div>
               )}
               {error && <div style={{ fontSize: 11.5, marginTop: 8, color: "#e11d48" }}>{error}</div>}
@@ -553,7 +557,11 @@ export default function ChecklistTool({
           </div>
           {analyzedAt && failedBlocks.length > 0 && (
             <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800">
-              ⚠️ O Google não respondeu o bloco de <strong>{failedBlocks.join(", ")}</strong> nesta análise. Esses itens ficaram fora da nota — clique em <strong>Analisar de novo</strong>.
+              {profile && !profile.verified ? (
+                <>⚠️ Este perfil ainda <strong>não está verificado no Google</strong>. Por isso <strong>{failedBlocks.join(", ")}</strong> não são liberados pela API do Google e ficaram fora da nota. Verifique o perfil no Google para ativar esses dados — re-analisar não resolve enquanto ele não for verificado.</>
+              ) : (
+                <>⚠️ O Google não respondeu o bloco de <strong>{failedBlocks.join(", ")}</strong> nesta análise (geralmente limite momentâneo do Google). Esses itens ficaram fora da nota — clique em <strong>Analisar de novo</strong>.</>
+              )}
             </p>
           )}
           {analyzedAt && !error && (
