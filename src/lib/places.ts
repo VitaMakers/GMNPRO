@@ -65,7 +65,11 @@ export async function lookupPlace(query: string): Promise<PlacesInfo | null> {
 // avaliações — todos inline no Text Search (New), sem chamada por empresa.
 // ────────────────────────────────────────────────────────────────────────
 
-import type { Prospect } from "./dataforseo";
+import type { Prospect, MapsTopItem } from "./dataforseo";
+
+function normName(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
 
 const PROSPECT_MASK = [
   "places.id", "places.displayName", "places.formattedAddress",
@@ -170,6 +174,72 @@ export async function placesProspects(
     await new Promise((r) => setTimeout(r, 1200));
   }
   return out;
+}
+
+const TOP_MASK = [
+  "places.id", "places.displayName", "places.rating", "places.userRatingCount",
+  "places.location", "places.primaryTypeDisplayName", "places.primaryType",
+  "places.websiteUri", "places.businessStatus",
+].join(",");
+
+/**
+ * Ranking de concorrentes para "keyword" a partir de (lat,lng), pelo Google
+ * Places. Devolve o MESMO formato MapsTopItem do DataForSEO, então a tela de
+ * concorrentes não muda. A ordem é a relevância/popularidade do Google (não a
+ * posição exata do SERP de Maps como no DataForSEO), mas reflete bem quem o
+ * Google mostra primeiro no nicho. Uma única chamada (barata).
+ */
+export async function placesTop(
+  keyword: string,
+  lat: number,
+  lng: number,
+  targetTitle: string | null,
+  radiusM = 5000,
+): Promise<{ items: MapsTopItem[]; myRank: number | null }> {
+  const key = process.env.GOOGLE_PLACES_API_KEY;
+  if (!key) return { items: [], myRank: null };
+  const res = await fetch(`${BASE}/places:searchText`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": TOP_MASK },
+    body: JSON.stringify({
+      textQuery: keyword,
+      languageCode: "pt-BR",
+      regionCode: "BR",
+      maxResultCount: 20,
+      locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: radiusM } },
+    }),
+  });
+  if (!res.ok) throw new Error(`Places ${res.status}: ${await res.text()}`);
+  const d = (await res.json()) as {
+    places?: {
+      displayName?: { text?: string }; rating?: number; userRatingCount?: number;
+      location?: { latitude?: number; longitude?: number };
+      primaryTypeDisplayName?: { text?: string }; primaryType?: string;
+      websiteUri?: string;
+    }[];
+  };
+  const target = targetTitle ? normName(targetTitle) : "";
+  const items: MapsTopItem[] = (d.places ?? []).map((p, idx) => {
+    const title = p.displayName?.text ?? "";
+    const n = normName(title);
+    const me = !!target && (n === target || n.startsWith(target) || target.startsWith(n) || n.includes(target));
+    return {
+      rank: idx + 1, title,
+      rating: typeof p.rating === "number" ? p.rating : null,
+      reviews: typeof p.userRatingCount === "number" ? p.userRatingCount : null,
+      isPaid: false,
+      lat: p.location?.latitude ?? null,
+      lng: p.location?.longitude ?? null,
+      image: null,
+      category: p.primaryTypeDisplayName?.text ?? p.primaryType ?? null,
+      openNow: null,
+      website: p.websiteUri ?? null,
+      snippet: null,
+      me,
+    };
+  });
+  const hit = items.find((i) => i.me);
+  return { items, myRank: hit?.rank ?? null };
 }
 
 /** Concorrentes do mesmo segmento num raio (metros). Usa busca por categoria
