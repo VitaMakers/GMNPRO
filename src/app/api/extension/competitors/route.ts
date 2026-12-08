@@ -55,6 +55,15 @@ export async function POST(request: Request) {
       },
     });
   } catch (e) {
-    return NextResponse.json({ error: "falha", detail: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    // Loga o erro técnico real no servidor (para diagnóstico), mas NUNCA mostra
+    // o detalhe cru do provedor para o cliente. Os créditos só são debitados
+    // depois do mapsTop (linha acima), então aqui nada foi cobrado.
+    const raw = e instanceof Error ? e.message : String(e);
+    console.error("[competitors] falha na busca DataForSEO:", raw);
+    const semSaldo = /\b402\b|40200|payment required|insufficient|balance/i.test(raw);
+    const detail = semSaldo
+      ? "O ranking de concorrentes está temporariamente indisponível. Tente novamente em alguns minutos. Nenhum crédito foi cobrado."
+      : "Não foi possível montar o ranking agora. Tente novamente em instantes. Nenhum crédito foi cobrado.";
+    return NextResponse.json({ error: "falha", detail, credits }, { status: 502 });
   }
 }
