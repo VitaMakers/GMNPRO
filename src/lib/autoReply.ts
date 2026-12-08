@@ -14,6 +14,7 @@ import { decryptSecret } from "./crypto";
 import { blockedUserIds } from "./subscriptionAccess";
 
 const THROTTLE_MS = 10 * 60 * 1000; // no máximo 1x a cada 10 min por perfil
+const FIRST_RUN_LOOKBACK_MS = 24 * 60 * 60 * 1000; // 1ª vez: responde as últimas 24h
 const MAX_PROFILES = 25;            // perfis por execução
 const MAX_PER_PROFILE = 15;         // avaliações por perfil por execução (o resto dreena na próxima)
 
@@ -65,19 +66,14 @@ export async function runAutoReplies(
   for (const s of settings) {
     if (blocked.has(s.user_id)) continue;
     // "Linha de corte": só respondemos avaliações criadas DEPOIS deste momento.
-    // Assim, avaliações antigas (anteriores a ligar a resposta automática) nunca
-    // são respondidas. Se o perfil ainda não tem linha de corte, estabelece agora
-    // e não responde nada nesta rodada (evita responder o histórico).
+    // Na PRIMEIRA vez (perfil ainda sem linha de corte), a linha fica em 24h
+    // atrás — assim quem acabou de ligar a resposta automática já tem as
+    // avaliações recentes (últimas 24h) respondidas, sem precisar fazer manual.
+    // O histórico mais antigo que 24h continua sendo ignorado.
     const boundary = s.auto_reply_last_run;
-    if (!boundary) {
-      await admin
-        .from("review_settings")
-        .update({ auto_reply_last_run: nowIso })
-        .eq("user_id", s.user_id)
-        .eq("location_name", s.location_name);
-      continue;
-    }
-    const boundaryMs = new Date(boundary).getTime();
+    const boundaryMs = boundary
+      ? new Date(boundary).getTime()
+      : Date.now() - FIRST_RUN_LOOKBACK_MS;
 
     try {
       const token = await getValidAccessToken(admin, s.user_id);
