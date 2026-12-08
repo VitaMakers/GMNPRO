@@ -17,9 +17,22 @@ export async function GET(request: Request) {
 
   const admin = createAdminClient();
   const ranAt = new Date().toISOString();
+  // Recuperação pontual (backfill): ?backfillDays=14&positives=1[&dry=1]
+  //   - backfillDays/days : quantos dias olhar para trás (ignora a linha de corte)
+  //   - positives/positivas=1 : responde só avaliações positivas (4–5★)
+  //   - dry=1 : teste a seco (conta quantas seriam respondidas, não posta nada)
+  // Sem backfillDays, mantém a varredura completa normal (rede de segurança 2h).
+  const sp = new URL(request.url).searchParams;
+  const backfillDays = Math.max(0, Math.min(90, Number(sp.get("backfillDays") ?? sp.get("days") ?? 0) || 0));
+  const positivesOnly = sp.get("positives") === "1" || sp.get("positivas") === "1";
+  const dryRun = sp.get("dry") === "1";
   try {
-    const result = await runAutoReplies(admin, { full: true });
-    return NextResponse.json({ ok: true, sweep: result, ranAt });
+    const result =
+      backfillDays > 0
+        ? await runAutoReplies(admin, { backfillDays, positivesOnly, dryRun })
+        : await runAutoReplies(admin, { full: true });
+    const mode = backfillDays > 0 ? (dryRun ? "backfill-dry" : "backfill") : "sweep";
+    return NextResponse.json({ ok: true, mode, backfillDays, positivesOnly, sweep: result, ranAt });
   } catch (e) {
     console.error("[cron/review-sweep] falha:", e instanceof Error ? e.message : e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "erro", ranAt }, { status: 500 });
