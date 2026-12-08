@@ -3,6 +3,7 @@ import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import DesempenhoDashboard from "@/components/DesempenhoDashboard";
+import SyncProfilesButton from "@/components/SyncProfilesButton";
 import ShellV2 from "@/components/v2/ShellV2";
 import DesempenhoV2 from "@/components/v2/DesempenhoV2";
 import { isUiV2, shellProps } from "@/lib/uiV2";
@@ -34,13 +35,19 @@ export default async function DesempenhoPage() {
                 <h2>Desempenho</h2>
                 <p>Resultados dos perfis no Google</p>
               </div>
+              <SyncProfilesButton variant="v2" />
             </div>
             <div className="g" style={{ fontSize: 13 }}>
               Conecte o Google e sincronize seus locais (em Agendamentos) para ver o desempenho.
             </div>
           </>
         ) : (
-          <DesempenhoV2 locations={locations} isAgency={access.entitlements.isAgency} />
+          <>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+              <SyncProfilesButton variant="v2" />
+            </div>
+            <DesempenhoV2 locations={locations} isAgency={access.entitlements.isAgency} />
+          </>
         )}
       </ShellV2>
     );
@@ -50,11 +57,14 @@ export default async function DesempenhoPage() {
     <div className="min-h-screen">
       <AppHeader isAgency={access.entitlements.isAgency} isAdmin={access.status === "admin"} trial={access.trial ? { daysLeft: access.daysLeft } : null} />
       <main className="page-enter mx-auto max-w-6xl px-4 py-8">
-        <div className="mb-6">
-          <h1 className="font-display text-2xl font-bold tracking-tight">Desempenho</h1>
-          <p className="mt-1 text-sm text-muted">
-            Como seu perfil do Google vem crescendo — visualizações, ações e avaliações.
-          </p>
+        <div className="mb-6 flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight">Desempenho</h1>
+            <p className="mt-1 text-sm text-muted">
+              Como seu perfil do Google vem crescendo — visualizações, ações e avaliações.
+            </p>
+          </div>
+          <SyncProfilesButton variant="legacy" />
         </div>
         {locations.length === 0 ? (
           <div className="rounded-2xl border border-accent/40 bg-accent/10 p-5 text-sm text-muted">
