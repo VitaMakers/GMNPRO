@@ -8,7 +8,7 @@ import { locationId } from "./performance";
 const BUSINESS_INFO = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const LEGACY_V4 = "https://mybusiness.googleapis.com/v4";
 
-async function getJson<T>(url: string, token: string, attempts = 3): Promise<T> {
+async function getJson<T>(url: string, token: string, attempts = 4): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
@@ -16,11 +16,14 @@ async function getJson<T>(url: string, token: string, attempts = 3): Promise<T> 
       if (res.ok) return res.json();
       const body = await res.text();
       lastErr = new Error(`GET ${url} -> ${res.status}: ${body}`);
-      if (res.status < 500 && res.status !== 429) break; // erro definitivo
+      // 403/404/401 e afins são definitivos: não adianta repetir.
+      if (res.status < 500 && res.status !== 429) break;
     } catch (e) {
       lastErr = e;
     }
-    await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+    // Espera progressiva maior nos limites temporários (429/5xx) do Google,
+    // que são a causa comum de "O Google não respondeu": 600ms, 1,2s, 2,4s, 4,8s.
+    if (i < attempts - 1) await new Promise((r) => setTimeout(r, 600 * Math.pow(2, i)));
   }
   throw lastErr instanceof Error ? lastErr : new Error("falha");
 }
