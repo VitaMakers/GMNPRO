@@ -36,13 +36,36 @@ interface SettingRow {
 
 export async function runAutoReplies(
   admin: SupabaseClient,
-  opts: { maxProfiles?: number; full?: boolean } = {},
-): Promise<{ profiles: number; replied: number }> {
+  opts: {
+    maxProfiles?: number;
+    full?: boolean;
+    backfillDays?: number;
+    positivesOnly?: boolean;
+    dryRun?: boolean;
+  } = {},
+): Promise<{
+  profiles: number;
+  replied: number;
+  wouldReply?: number;
+  perProfile?: { location_name: string; title: string | null; count: number }[];
+}> {
   // full = varredura completa (cron a cada 2h): ignora o throttle e cobre TODOS
   // os perfis, como rede de segurança para nada escapar do ciclo de 15 min.
-  const maxProfiles = opts.maxProfiles ?? (opts.full ? SWEEP_MAX_PROFILES : MAX_PROFILES);
+  // backfillDays = recuperação pontual: responde as avaliações dos últimos N dias
+  // (ignora a linha de corte), sem mexer no ciclo normal (não move a linha).
+  // positivesOnly = só 4–5★. dryRun = só conta, não posta nada.
+  const backfillDays =
+    typeof opts.backfillDays === "number" && opts.backfillDays > 0 ? opts.backfillDays : 0;
+  const backfill = backfillDays > 0;
+  const positivesOnly = !!opts.positivesOnly;
+  const dryRun = !!opts.dryRun;
+  const fullScan = !!opts.full || backfill; // cobre todos os perfis, ignora throttle
+  const maxProfiles = opts.maxProfiles ?? (fullScan ? SWEEP_MAX_PROFILES : MAX_PROFILES);
+  const perProfileCap = backfill ? 100 : MAX_PER_PROFILE;
   const nowIso = new Date().toISOString();
   const cutoff = new Date(Date.now() - THROTTLE_MS).toISOString();
+  let wouldReply = 0;
+  const perProfile: { location_name: string; title: string | null; count: number }[] = [];
 
   let query = admin
     .from("review_settings")
@@ -52,7 +75,7 @@ export async function runAutoReplies(
     .eq("auto_reply", true);
   // No ciclo frequente respeita o throttle (não repisar o mesmo perfil); na
   // varredura completa olha todos, mesmo os vistos há pouco.
-  if (!opts.full) query = query.or(`auto_reply_last_run.is.null,auto_reply_last_run.lt.${cutoff}`);
+  if (!fullScan) query = query.or(`auto_reply_last_run.is.null,auto_reply_last_run.lt.${cutoff}`);
   const { data: list } = await query.limit(1000);
 
   const candidates = (list as SettingRow[]) ?? [];
@@ -68,7 +91,7 @@ export async function runAutoReplies(
     const j = Math.floor(Math.random() * (i + 1));
     [settings[i], settings[j]] = [settings[j], settings[i]];
   }
-  settings.length = Math.min(settings.length, MAX_PROFILES);
+  settings.length = Math.min(settings.length, maxProfiles);
 
   for (const s of settings) {
     if (blocked.has(s.user_id)) continue;
@@ -78,9 +101,11 @@ export async function runAutoReplies(
     // avaliações recentes (últimas 24h) respondidas, sem precisar fazer manual.
     // O histórico mais antigo que 24h continua sendo ignorado.
     const boundary = s.auto_reply_last_run;
-    const boundaryMs = boundary
-      ? new Date(boundary).getTime()
-      : Date.now() - FIRST_RUN_LOOKBACK_MS;
+    const boundaryMs = backfill
+      ? Date.now() - backfillDays * 86_400_000
+      : boundary
+        ? new Date(boundary).getTime()
+        : Date.now() - FIRST_RUN_LOOKBACK_MS;
 
     try {
       const token = await getValidAccessToken(admin, s.user_id);
@@ -92,19 +117,42 @@ export async function runAutoReplies(
         .filter((r) => {
           if (r.replied || !r.createTime) return false;
           if (new Date(r.createTime).getTime() < boundaryMs) return false;
+          if (positivesOnly && r.rating < 4) return false; // só positivas (4–5★)
           const negativa = r.rating > 0 && r.rating <= 3;
           if (negativa && !s.auto_reply_negatives) return false;
           return true;
         })
         .sort((a, b) => new Date(a.createTime!).getTime() - new Date(b.createTime!).getTime());
 
+      // Teste a seco: só conta quantas seriam respondidas, não posta nada e não
+      // mexe na linha de corte.
+      if (dryRun) {
+        if (novas.length) {
+          const { data: loc } = await admin
+            .from("gmb_locations")
+            .select("title")
+            .eq("location_name", s.location_name)
+            .maybeSingle();
+          perProfile.push({
+            location_name: s.location_name,
+            title: (loc as { title: string | null } | null)?.title ?? null,
+            count: novas.length,
+          });
+          wouldReply += novas.length;
+        }
+        continue;
+      }
+
       if (novas.length === 0) {
         // Nada novo: avança a linha de corte para agora (não reprocessa à toa).
-        await admin
-          .from("review_settings")
-          .update({ auto_reply_last_run: nowIso })
-          .eq("user_id", s.user_id)
-          .eq("location_name", s.location_name);
+        // No backfill não movemos a linha de corte (recuperação pontual).
+        if (!backfill) {
+          await admin
+            .from("review_settings")
+            .update({ auto_reply_last_run: nowIso })
+            .eq("user_id", s.user_id)
+            .eq("location_name", s.location_name);
+        }
         continue;
       }
 
@@ -141,7 +189,7 @@ export async function runAutoReplies(
       // ele cadastrou a PRÓPRIA chave; sem chave, usa a padrão do sistema (Groq).
       const chosen: Provider = clientKey && s.provider ? (s.provider as Provider) : systemProvider();
       for (const r of novas) {
-        if (count >= MAX_PER_PROFILE) break;
+        if (count >= perProfileCap) break;
         try {
           let text: string;
           try {
@@ -169,7 +217,7 @@ export async function runAutoReplies(
       // Avança a linha de corte. Se ainda há novas além do limite desta rodada,
       // avança só até a última respondida, para a próxima rodada continuar daí
       // sem pular nenhuma.
-      const hitCap = count >= MAX_PER_PROFILE && novas.length > count;
+      const hitCap = count >= perProfileCap && novas.length > count;
       let nextBoundary = hitCap && lastDoneMs ? new Date(lastDoneMs + 1).toISOString() : nowIso;
       // Houve falha: recua a linha de corte até a avaliação que falhou, para
       // tentar de novo na próxima rodada. Limite de 12h para não insistir para
@@ -179,16 +227,21 @@ export async function runAutoReplies(
         const retryFrom = Math.max(firstFailedMs, Date.now() - 12 * 3_600_000);
         if (retryFrom < new Date(nextBoundary).getTime()) nextBoundary = new Date(retryFrom).toISOString();
       }
-      await admin
-        .from("review_settings")
-        .update({ auto_reply_last_run: nextBoundary })
-        .eq("user_id", s.user_id)
-        .eq("location_name", s.location_name);
+      // No backfill não movemos a linha de corte (não perturba o ciclo normal).
+      if (!backfill) {
+        await admin
+          .from("review_settings")
+          .update({ auto_reply_last_run: nextBoundary })
+          .eq("user_id", s.user_id)
+          .eq("location_name", s.location_name);
+      }
     } catch (e) {
       /* pula este perfil (não avança a linha de corte: tenta de novo depois) */
       console.error(`[auto-reply] perfil ${s.location_name} falhou:`, e instanceof Error ? e.message : e);
     }
   }
 
-  return { profiles: settings.length, replied };
+  return dryRun
+    ? { profiles: settings.length, replied, wouldReply, perProfile }
+    : { profiles: settings.length, replied };
 }
