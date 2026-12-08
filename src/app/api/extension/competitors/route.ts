@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { dataForSeoConfigured, mapsTop } from "@/lib/dataforseo";
-import { lookupPlace, placesConfigured, placesTop } from "@/lib/places";
+import { lookupPlace } from "@/lib/places";
 import { getAccess } from "@/lib/access";
 import { getCredits, spendCredits, creditsEligible } from "@/lib/credits";
 import type { AuditReport } from "@/lib/audit";
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "nao_autenticado" }, { status: 401 });
-  if (!placesConfigured() && !dataForSeoConfigured()) return NextResponse.json({ error: "not_configured", detail: "Fonte de dados de concorrentes não configurada." }, { status: 503 });
+  if (!dataForSeoConfigured()) return NextResponse.json({ error: "not_configured", detail: "DataForSEO não configurado." }, { status: 503 });
 
   const access = await getAccess(supabase, user.id, user.email);
   if (!access.entitlements.geoGrid) return NextResponse.json({ error: "recurso_de_agencia", detail: "O ranking de concorrentes faz parte dos planos Agência." }, { status: 403 });
@@ -40,14 +40,7 @@ export async function POST(request: Request) {
     const lng = (geo as { lng?: number } | null)?.lng;
     if (lat == null || lng == null) return NextResponse.json({ error: "sem_coordenadas", detail: "Não encontrei a localização dessa empresa no Google." }, { status: 422 });
 
-    // Fonte: Google Places (preferida, grátis) com DataForSEO como reserva.
-    // Assim o crédito do DataForSEO fica reservado para o Ranking em grade.
-    let { items, myRank } = placesConfigured()
-      ? await placesTop(keyword.trim(), lat, lng, p.name)
-      : await mapsTop(keyword.trim(), lat, lng, { title: p.name });
-    if (items.length === 0 && placesConfigured() && dataForSeoConfigured()) {
-      ({ items, myRank } = await mapsTop(keyword.trim(), lat, lng, { title: p.name }));
-    }
+    const { items, myRank } = await mapsTop(keyword.trim(), lat, lng, { title: p.name });
     if (items.length === 0) return NextResponse.json({ error: "sem_resultados", detail: `O Google não retornou empresas para "${keyword.trim()}" nessa região. Tente um termo mais amplo (ex.: só "buffet").` }, { status: 404 });
 
     await spendCredits(supabase, acctId, COST);

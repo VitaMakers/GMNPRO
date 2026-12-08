@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import { dataForSeoConfigured, mapsProspects, PROSPECT_CREDITS } from "@/lib/dataforseo";
-import { placesConfigured, placesProspects } from "@/lib/places";
 import { getCredits, spendCredits, refundCredits } from "@/lib/credits";
 import { geocodeCityBR } from "@/lib/geocodeCity";
 
@@ -29,9 +28,7 @@ export async function POST(request: Request) {
   if (!access.entitlements.geoGrid) {
     return NextResponse.json({ error: "recurso_de_agencia", detail: "Disponível nos planos Agência." }, { status: 403 });
   }
-  // Fonte de dados: Google Places (preferida) ou DataForSEO (reserva).
-  const usarPlaces = placesConfigured();
-  if (!usarPlaces && !dataForSeoConfigured()) {
+  if (!dataForSeoConfigured()) {
     return NextResponse.json({ error: "not_configured", detail: "Busca de empresas não configurada." }, { status: 503 });
   }
 
@@ -68,9 +65,7 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const items = usarPlaces
-      ? await placesProspects(term, city, point)
-      : await mapsProspects(`${term} em ${city}`, undefined, point);
+    const items = await mapsProspects(`${term} em ${city}`, undefined, point);
     if (items.length === 0) {
       await refundCredits(adminDb, user.id, PROSPECT_CREDITS);
       return NextResponse.json({ ok: true, items: [], credits, charged: 0 });
