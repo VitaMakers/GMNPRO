@@ -34,7 +34,7 @@ export async function GET(request: Request) {
         ? await runAutoReplies(admin, { backfillDays, positivesOnly, dryRun, maxReplies })
         : await runAutoReplies(admin, { full: true });
     const mode = backfillDays > 0 ? (dryRun ? "backfill-dry" : "backfill") : "sweep";
-    return NextResponse.json({ ok: true, mode, backfillDays, positivesOnly, sweep: result, ranAt });
+    return NextResponse.json({ ok: true, mode, backfillDays, positivesOnly, limit: maxReplies, sweep: result, ranAt });
   } catch (e) {
     console.error("[cron/review-sweep] falha:", e instanceof Error ? e.message : e);
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "erro", ranAt }, { status: 500 });
