@@ -98,6 +98,10 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
       setError("Seu navegador não permite usar a localização. Você pode digitar a cidade ou rua na busca.");
       return;
     }
+    if (!window.isSecureContext) {
+      setError("A localização só funciona em conexão segura (https). Abra o sistema pelo endereço https:// ou digite a cidade/rua na busca.");
+      return;
+    }
     setLocating(true);
     setError("");
     navigator.geolocation.getCurrentPosition(
@@ -105,11 +109,18 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
         setGeo({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setLocating(false);
       },
-      () => {
-        setError("Não consegui pegar sua localização. Dá pra buscar digitando a cidade/rua junto com o nome.");
+      (err) => {
+        // 1 = permissão negada, 2 = posição indisponível, 3 = tempo esgotado.
+        if (err.code === err.PERMISSION_DENIED) {
+          setError("A localização está bloqueada para este site. Clique no cadeado ao lado do endereço, permita a localização e tente de novo — ou digite a cidade/rua junto com o nome.");
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          setError("Não foi possível obter sua localização agora (GPS/sinal indisponível). Tente de novo em instantes ou digite a cidade/rua junto com o nome.");
+        } else {
+          setError("A localização demorou para responder. Tente de novo ou digite a cidade/rua junto com o nome.");
+        }
         setLocating(false);
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 },
     );
   }
 
