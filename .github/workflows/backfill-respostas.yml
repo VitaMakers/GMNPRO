@@ -1,0 +1,46 @@
+name: Backfill de respostas (manual)
+
+# Disparo manual da recuperação de respostas de avaliações positivas dos últimos
+# N dias. Por padrão roda em TESTE A SECO (dry=1): só conta, não posta nada.
+# Para postar de verdade, dispare com dry=0.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Quantos dias para trás"
+        default: "14"
+        required: true
+      positives:
+        description: "Só positivas 4-5 estrelas (1=sim, 0=todas conforme config)"
+        default: "1"
+        required: true
+      dry:
+        description: "Teste a seco (1=só conta, 0=posta de verdade)"
+        default: "1"
+        required: true
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ secrets.PROD_BASE_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      DAYS: ${{ inputs.days }}
+      POS: ${{ inputs.positives }}
+      DRY: ${{ inputs.dry }}
+    steps:
+      - name: Disparar backfill
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Faltam os secrets PROD_BASE_URL e/ou CRON_SECRET."; exit 1
+          fi
+          url="$BASE_URL/api/cron/review-sweep?backfillDays=$DAYS&positives=$POS"
+          if [ "$DRY" = "1" ]; then url="$url&dry=1"; fi
+          echo "Executando backfill: days=$DAYS positives=$POS dry=$DRY"
+          body=$(curl -sS --max-time 290 -w $'\n%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "$url")
+          code=$(printf '%s' "$body" | tail -1)
+          echo "HTTP $code"
+          echo "----- resposta -----"
+          printf '%s\n' "$body" | sed '$d'
+          test "$code" = "200"
