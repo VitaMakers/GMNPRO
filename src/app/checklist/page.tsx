@@ -5,6 +5,7 @@ import SiteFooter from "@/components/SiteFooter";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import ChecklistTool from "@/components/ChecklistTool";
+import SyncProfilesButton from "@/components/SyncProfilesButton";
 import DescriptionTool from "@/components/DescriptionTool";
 import CtaSection from "@/components/CtaSection";
 import Faq from "@/components/Faq";
@@ -69,6 +70,9 @@ export default async function ChecklistPage() {
   if (isUiV2(access)) {
     return (
       <ShellV2 {...shellProps(access, user)}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+          <SyncProfilesButton variant="v2" />
+        </div>
         <PageHead
           title="Análise Completa"
           titleExtra={connected && locations.length > 0 ? <ProfileChip /> : null}
@@ -85,14 +89,17 @@ export default async function ChecklistPage() {
     <div className="min-h-screen">
       <AppHeader isAgency={access.entitlements.isAgency} isAdmin={access.status === "admin"} trial={access.trial ? { daysLeft: access.daysLeft } : null} />
       <main className="page-enter mx-auto max-w-6xl px-4 py-8">
-        <div className="mb-8">
-          <h1 className="font-display text-2xl font-bold tracking-tight">
-            Análise Completa
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            O sistema lê o seu perfil do Google em tempo real, dá a nota de 0 a 100, mostra o
-            mapa de locais e o que falta para concluir a otimização — sem extensão do Chrome.
-          </p>
+        <div className="mb-8 flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight">
+              Análise Completa
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              O sistema lê o seu perfil do Google em tempo real, dá a nota de 0 a 100, mostra o
+              mapa de locais e o que falta para concluir a otimização — sem extensão do Chrome.
+            </p>
+          </div>
+          <SyncProfilesButton variant="legacy" />
         </div>
         <ChecklistTool locations={locations} connected={connected} />
         {connected && locations.length > 0 && (

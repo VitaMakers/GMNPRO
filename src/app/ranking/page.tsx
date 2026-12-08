@@ -3,6 +3,7 @@ import AppHeader from "@/components/AppHeader";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import RankingTool from "@/components/RankingTool";
+import SyncProfilesButton from "@/components/SyncProfilesButton";
 import { getCredits } from "@/lib/credits";
 import ShellV2 from "@/components/v2/ShellV2";
 import { isUiV2, shellProps } from "@/lib/uiV2";
@@ -31,6 +32,9 @@ export default async function RankingPage() {
   if (isUiV2(access)) {
     return (
       <ShellV2 {...shellProps(access, user)}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+          <SyncProfilesButton variant="v2" />
+        </div>
         <RankingTool locations={locations} trial={access.trial} credits={credits} v2 />
       </ShellV2>
     );
@@ -40,12 +44,15 @@ export default async function RankingPage() {
     <div className="min-h-screen">
       <AppHeader isAgency={access.entitlements.isAgency} isAdmin={access.status === "admin"} trial={access.trial ? { daysLeft: access.daysLeft } : null} />
       <main className="page-enter mx-auto max-w-6xl px-4 py-8">
-        <div className="mb-6">
-          <h1 className="font-display text-2xl font-bold tracking-tight">Análise de Ranking</h1>
-          <p className="mt-1 text-sm text-muted">
-            Veja onde o perfil aparece no Google Maps em vários pontos da cidade — e descubra onde
-            você domina e onde some.
-          </p>
+        <div className="mb-6 flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight">Análise de Ranking</h1>
+            <p className="mt-1 text-sm text-muted">
+              Veja onde o perfil aparece no Google Maps em vários pontos da cidade — e descubra onde
+              você domina e onde some.
+            </p>
+          </div>
+          <SyncProfilesButton variant="legacy" />
         </div>
         <RankingTool locations={locations} trial={access.trial} credits={credits} />
       </main>

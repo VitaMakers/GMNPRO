@@ -28,6 +28,15 @@ function load(): Promise<Profile[]> {
   return pending;
 }
 
+// Limpa o cache em memória e recarrega a lista do servidor, avisando todos os
+// componentes que usam o hook. Chamado após sincronizar perfis, para o visual
+// novo refletir na hora quem entrou/saiu (sem precisar recarregar a página).
+export function invalidateProfilesV2() {
+  cache = null;
+  pending = null;
+  if (listeners.size > 0) void load();
+}
+
 export function useProfilesV2() {
   const [profiles, setProfiles] = useState<Profile[]>(cache ?? []);
   const [loading, setLoading] = useState(!cache);
