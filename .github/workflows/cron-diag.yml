@@ -1,0 +1,31 @@
+name: Diagnóstico cron (manual)
+
+# Workflow temporário de diagnóstico. Só roda por disparo manual.
+# Testa o caminho de autenticação por query param (?secret=) com um candidato
+# passado na hora, e também o Bearer com o secret do GitHub, para comparar o
+# código HTTP de cada um. Não imprime o valor do segredo, só o código HTTP.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cand:
+        description: "Candidato de secret para testar via ?secret="
+        required: true
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ secrets.PROD_BASE_URL }}
+      CAND: ${{ inputs.cand }}
+      GH_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Testar caminhos de autenticação
+        run: |
+          if [ -z "$BASE_URL" ]; then echo "Falta PROD_BASE_URL."; exit 1; fi
+          q=$(curl -sS -o /dev/null -w "%{http_code}" "$BASE_URL/api/cron/publish?secret=$CAND")
+          echo "A) query ?secret=<candidato informado>   -> HTTP $q"
+          b=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GH_SECRET" "$BASE_URL/api/cron/publish")
+          echo "B) header Bearer <secret do GitHub>       -> HTTP $b"
+          qg=$(curl -sS -o /dev/null -w "%{http_code}" "$BASE_URL/api/cron/publish?secret=$GH_SECRET")
+          echo "C) query ?secret=<secret do GitHub>       -> HTTP $qg"
