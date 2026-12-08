@@ -19,6 +19,10 @@ on:
         description: "Teste a seco (1=só conta, 0=posta de verdade)"
         default: "1"
         required: true
+      limit:
+        description: "Máximo de respostas por disparo (0=sem limite, ex.: 10 para lotes)"
+        default: "0"
+        required: true
 
 jobs:
   backfill:
@@ -29,6 +33,7 @@ jobs:
       DAYS: ${{ inputs.days }}
       POS: ${{ inputs.positives }}
       DRY: ${{ inputs.dry }}
+      LIMIT: ${{ inputs.limit }}
     steps:
       - name: Disparar backfill
         run: |
@@ -37,7 +42,8 @@ jobs:
           fi
           url="$BASE_URL/api/cron/review-sweep?backfillDays=$DAYS&positives=$POS"
           if [ "$DRY" = "1" ]; then url="$url&dry=1"; fi
-          echo "Executando backfill: days=$DAYS positives=$POS dry=$DRY"
+          if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then url="$url&limit=$LIMIT"; fi
+          echo "Executando backfill: days=$DAYS positives=$POS dry=$DRY limit=$LIMIT"
           body=$(curl -sS --max-time 290 -w $'\n%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "$url")
           code=$(printf '%s' "$body" | tail -1)
           echo "HTTP $code"
