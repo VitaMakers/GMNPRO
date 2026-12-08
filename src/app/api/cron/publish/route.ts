@@ -4,6 +4,7 @@ import { getValidAccessToken } from "@/lib/google/token";
 import { createLocalPost, createMediaItem } from "@/lib/google/business";
 import { runAutoReplies } from "@/lib/autoReply";
 import { blockedUserIds } from "@/lib/subscriptionAccess";
+import { cronAuthorized } from "@/lib/cronAuth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -23,15 +24,8 @@ interface DuePost {
   event_end: string | null;
 }
 
-function authorized(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const auth = request.headers.get("authorization");
-  return auth === `Bearer ${secret}`;
-}
-
 export async function GET(request: Request) {
-  if (!authorized(request)) {
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
