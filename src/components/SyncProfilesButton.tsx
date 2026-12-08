@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { invalidateProfilesV2 } from "@/components/v2/profiles";
 
 // Sincroniza a lista de perfis do Google (gmb_locations) a partir da conta
 // conectada. Dois modos:
@@ -51,6 +52,9 @@ export default function SyncProfilesButton({
         try {
           localStorage.setItem(KEY, String(Date.now()));
         } catch {}
+        // Reflete em todo o sistema: limpa o cache de perfis do visual novo e
+        // re-renderiza os dados do servidor desta página.
+        invalidateProfilesV2();
         if (manual) {
           const n = typeof data?.count === "number" ? data.count : null;
           const r = typeof data?.removed === "number" ? data.removed : 0;
@@ -75,14 +79,23 @@ export default function SyncProfilesButton({
   );
 
   useEffect(() => {
-    if (!auto || ran.current) return;
+    if (ran.current) return;
     ran.current = true;
-    let last = 0;
-    try {
-      last = Number(localStorage.getItem(KEY) || 0);
-    } catch {}
-    if (Date.now() - last > THROTTLE_MS) void doSync(false);
-  }, [auto, doSync]);
+    // Ao abrir a página, mostra a lista mais recente do banco — evita o caso
+    // de ter sincronizado em outra página e esta ainda exibir a lista antiga
+    // (cache de navegação). Barato: só recarrega dados do servidor, não chama o
+    // Google.
+    router.refresh();
+    invalidateProfilesV2();
+    // Garantia extra: sincroniza com o Google em segundo plano se já faz +12h.
+    if (auto) {
+      let last = 0;
+      try {
+        last = Number(localStorage.getItem(KEY) || 0);
+      } catch {}
+      if (Date.now() - last > THROTTLE_MS) void doSync(false);
+    }
+  }, [auto, doSync, router]);
 
   const btnClass =
     variant === "v2"
