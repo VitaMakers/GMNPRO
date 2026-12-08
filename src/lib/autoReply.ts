@@ -15,7 +15,8 @@ import { blockedUserIds } from "./subscriptionAccess";
 
 const THROTTLE_MS = 10 * 60 * 1000; // no máximo 1x a cada 10 min por perfil
 const FIRST_RUN_LOOKBACK_MS = 24 * 60 * 60 * 1000; // 1ª vez: responde as últimas 24h
-const MAX_PROFILES = 25;            // perfis por execução
+const MAX_PROFILES = 25;            // perfis por execução (ciclo de 15 min)
+const SWEEP_MAX_PROFILES = 300;     // varredura completa a cada 2h (rede de segurança)
 const MAX_PER_PROFILE = 15;         // avaliações por perfil por execução (o resto dreena na próxima)
 
 interface SettingRow {
@@ -35,18 +36,24 @@ interface SettingRow {
 
 export async function runAutoReplies(
   admin: SupabaseClient,
+  opts: { maxProfiles?: number; full?: boolean } = {},
 ): Promise<{ profiles: number; replied: number }> {
+  // full = varredura completa (cron a cada 2h): ignora o throttle e cobre TODOS
+  // os perfis, como rede de segurança para nada escapar do ciclo de 15 min.
+  const maxProfiles = opts.maxProfiles ?? (opts.full ? SWEEP_MAX_PROFILES : MAX_PROFILES);
   const nowIso = new Date().toISOString();
   const cutoff = new Date(Date.now() - THROTTLE_MS).toISOString();
 
-  const { data: list } = await admin
+  let query = admin
     .from("review_settings")
     .select(
       "user_id, location_name, business_name, keywords, tone, signature, provider, api_key, examples, auto_reply_negatives, banned_words, auto_reply_last_run",
     )
-    .eq("auto_reply", true)
-    .or(`auto_reply_last_run.is.null,auto_reply_last_run.lt.${cutoff}`)
-    .limit(400);
+    .eq("auto_reply", true);
+  // No ciclo frequente respeita o throttle (não repisar o mesmo perfil); na
+  // varredura completa olha todos, mesmo os vistos há pouco.
+  if (!opts.full) query = query.or(`auto_reply_last_run.is.null,auto_reply_last_run.lt.${cutoff}`);
+  const { data: list } = await query.limit(1000);
 
   const candidates = (list as SettingRow[]) ?? [];
   let replied = 0;

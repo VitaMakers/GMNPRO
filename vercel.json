@@ -5,6 +5,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/cron/review-sweep",
+      "schedule": "0 */2 * * *"
+    },
+    {
       "path": "/api/cron/audit",
       "schedule": "0 3 * * *"
     },
