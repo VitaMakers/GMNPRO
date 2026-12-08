@@ -254,12 +254,14 @@ export async function GET(request: Request) {
     console.log(`[pre-analise] fonte=${source}`);
     return NextResponse.json({ report });
   } catch (e) {
-    return NextResponse.json(
-      {
-        error: "upstream",
-        message: e instanceof Error ? e.message : "Não foi possível consultar o Google agora.",
-      },
-      { status: 502 },
-    );
+    // Loga o erro técnico real no servidor, mas nunca mostra o detalhe cru do
+    // provedor (ex.: JSON de erro do DataForSEO) para o cliente.
+    const raw = e instanceof Error ? e.message : String(e);
+    console.error("[pre-analise] falha ao consultar o Google:", raw);
+    const semSaldo = /\b402\b|40200|payment required|insufficient|balance/i.test(raw);
+    const message = semSaldo
+      ? "A pré-análise está temporariamente indisponível. Tente novamente em alguns minutos."
+      : "Não foi possível consultar o Google agora. Tente novamente em instantes.";
+    return NextResponse.json({ error: "upstream", message }, { status: 502 });
   }
 }
