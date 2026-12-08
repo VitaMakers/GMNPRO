@@ -513,6 +513,21 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
   );
 }
 
+// Monta o nicho padrão para o Ranking de concorrentes: categoria do negócio
+// + cidade (extraída do endereço). Assim o campo reflete a busca local
+// ("Restaurante em Sorocaba") em vez de só a categoria solta.
+function defaultNiche(place: AuditReport["place"]): string {
+  const base = (place.primaryType && !/aliment|servi|estabele|empresa/i.test(place.primaryType)
+    ? place.primaryType
+    : (place.name || "").split(/[\s|–-]/)[0]) || "";
+  // Endereço BR: "..., Centro, Sorocaba - SP, 18000-000" → pega "Sorocaba".
+  const city = place.address
+    ? (place.address.match(/,\s*([^,]+?)\s*-\s*[A-Z]{2}\b/)?.[1] || "").trim()
+    : "";
+  const kw = base.trim();
+  return kw && city ? `${kw} em ${city}` : kw;
+}
+
 function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset: () => void; scanId: string | null; v2?: boolean }) {
   const color =
     report.score >= 75 ? "text-brand-2" : report.score >= 50 ? "text-accent" : "text-red-400";
@@ -526,7 +541,7 @@ function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset:
   if (v2) {
     const tone = report.score >= 75 ? "#059669" : report.score >= 50 ? "#d97706" : "#e11d48";
     const chip = report.score >= 75 ? "cp" : report.score >= 50 ? "cp w" : "cp b";
-    const kw = (p.primaryType && !/aliment|servi|estabele|empresa/i.test(p.primaryType) ? p.primaryType : (p.name || "").split(/[\s|–-]/)[0]) || "";
+    const kw = defaultNiche(p);
     return (
       <>
         <div className="row t3grid" style={{ gridTemplateColumns: "1.1fr 1fr", alignItems: "start" }}>
@@ -656,7 +671,7 @@ function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset:
 
       {/* Concorrentes e segmento (raio de 3 km) — como o GBP */}
       {scanId && (
-        <Competitors scanId={scanId} defaultKeyword={(report.place.primaryType && !/aliment|servi|estabele|empresa/i.test(report.place.primaryType) ? report.place.primaryType : (report.place.name || "").split(/[\s|–-]/)[0]) || ""} />
+        <Competitors scanId={scanId} defaultKeyword={defaultNiche(report.place)} />
       )}
 
       {report.priorities.length > 0 && (
