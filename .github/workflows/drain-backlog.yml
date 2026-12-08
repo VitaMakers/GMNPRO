@@ -7,8 +7,8 @@ name: Fila de respostas (dreno do acúmulo antigo)
 # normal (publish 5min + varredura 2h continuam iguais).
 #
 # Roda 6x por dia em horas espaçadas (comportamento natural, sem rajada = sem
-# risco de spam). 6 x 15 = ~90 respostas/dia; o acúmulo do Horse zera em ~2
-# semanas. Ajuste `loc`/`limit` no disparo manual (aba Actions) quando quiser.
+# risco de spam). 6 x 20 = ~120 respostas/dia; o acúmulo do Horse zera em ~10
+# dias. Ajuste `loc`/`limit` no disparo manual (aba Actions) quando quiser.
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   - PROD_BASE_URL : URL de produção (ex.: https://app.vitamakers.com.br)
@@ -31,7 +31,7 @@ on:
       limit:
         description: "Máximo de respostas por disparo"
         required: false
-        default: "15"
+        default: "20"
       positives:
         description: "Só positivas (4–5★): 1 = sim, 0 = também negativas (se a ficha permitir)"
         required: false
@@ -48,7 +48,7 @@ jobs:
       BASE_URL: ${{ secrets.PROD_BASE_URL }}
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
       LOC: ${{ github.event.inputs.loc || 'horse' }}
-      LIMIT: ${{ github.event.inputs.limit || '15' }}
+      LIMIT: ${{ github.event.inputs.limit || '20' }}
       POSITIVES: ${{ github.event.inputs.positives || '1' }}
     steps:
       - name: Disparar /api/cron/review-sweep?drain=1
