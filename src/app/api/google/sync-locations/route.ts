@@ -5,6 +5,7 @@ import { getValidAccessToken } from "@/lib/google/token";
 import { listAccounts, listLocations } from "@/lib/google/business";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST() {
   const supabase = await createClient();

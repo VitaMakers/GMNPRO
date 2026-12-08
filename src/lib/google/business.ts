@@ -26,22 +26,47 @@ async function getJson<T>(url: string, accessToken: string): Promise<T> {
 }
 
 export async function listAccounts(accessToken: string): Promise<GoogleAccount[]> {
-  const data = await getJson<{ accounts?: GoogleAccount[] }>(
-    `${ACCOUNT_MGMT}/accounts`,
-    accessToken,
-  );
-  return data.accounts ?? [];
+  // Paginação: a API de contas devolve no máximo 20 por página. Sem seguir o
+  // nextPageToken, contas além da 1ª página ficavam de fora (perfis sumiam).
+  const out: GoogleAccount[] = [];
+  let pageToken: string | undefined;
+  let guard = 0;
+  do {
+    const url = new URL(`${ACCOUNT_MGMT}/accounts`);
+    url.searchParams.set("pageSize", "20");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const data = await getJson<{ accounts?: GoogleAccount[]; nextPageToken?: string }>(
+      url.toString(),
+      accessToken,
+    );
+    if (data.accounts) out.push(...data.accounts);
+    pageToken = data.nextPageToken;
+  } while (pageToken && ++guard < 50);
+  return out;
 }
 
 export async function listLocations(
   accessToken: string,
   accountName: string,
 ): Promise<GoogleLocation[]> {
-  const fields = "locations.name,locations.title,locations.storefrontAddress";
-  const url = `${BUSINESS_INFO}/${accountName}/locations?readMask=name,title,storefrontAddress&pageSize=100`;
-  const data = await getJson<{ locations?: GoogleLocation[] }>(url, accessToken);
-  void fields;
-  return data.locations ?? [];
+  // Paginação: até 100 locais por página. Sem seguir o nextPageToken, quem
+  // tinha mais de 100 perfis perdia os excedentes (ex.: a ficha nova não vinha).
+  const out: GoogleLocation[] = [];
+  let pageToken: string | undefined;
+  let guard = 0;
+  do {
+    const url = new URL(`${BUSINESS_INFO}/${accountName}/locations`);
+    url.searchParams.set("readMask", "name,title,storefrontAddress");
+    url.searchParams.set("pageSize", "100");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const data = await getJson<{ locations?: GoogleLocation[]; nextPageToken?: string }>(
+      url.toString(),
+      accessToken,
+    );
+    if (data.locations) out.push(...data.locations);
+    pageToken = data.nextPageToken;
+  } while (pageToken && ++guard < 100);
+  return out;
 }
 
 export interface LocalPostInput {
