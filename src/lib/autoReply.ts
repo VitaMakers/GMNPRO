@@ -42,6 +42,7 @@ export async function runAutoReplies(
     backfillDays?: number;
     positivesOnly?: boolean;
     dryRun?: boolean;
+    maxReplies?: number;
   } = {},
 ): Promise<{
   profiles: number;
@@ -65,6 +66,10 @@ export async function runAutoReplies(
   const backfill = backfillDays > 0;
   const positivesOnly = !!opts.positivesOnly;
   const dryRun = !!opts.dryRun;
+  // Limite total de respostas por disparo (0 = sem limite). Usado para postar o
+  // backfill em lotes (ex.: 10 em 10). Como o backfill não move a linha de
+  // corte e pula as já respondidas, cada disparo pega as próximas da fila.
+  const maxReplies = typeof opts.maxReplies === "number" && opts.maxReplies > 0 ? opts.maxReplies : 0;
   const fullScan = !!opts.full || backfill; // cobre todos os perfis, ignora throttle
   const maxProfiles = opts.maxProfiles ?? (fullScan ? SWEEP_MAX_PROFILES : MAX_PROFILES);
   const perProfileCap = backfill ? 100 : MAX_PER_PROFILE;
@@ -107,6 +112,7 @@ export async function runAutoReplies(
 
   for (const s of settings) {
     if (blocked.has(s.user_id)) continue;
+    if (maxReplies && replied >= maxReplies) break; // lote cheio
     // "Linha de corte": só respondemos avaliações criadas DEPOIS deste momento.
     // Na PRIMEIRA vez (perfil ainda sem linha de corte), a linha fica em 24h
     // atrás — assim quem acabou de ligar a resposta automática já tem as
@@ -212,6 +218,7 @@ export async function runAutoReplies(
       const chosen: Provider = clientKey && s.provider ? (s.provider as Provider) : systemProvider();
       for (const r of novas) {
         if (count >= perProfileCap) break;
+        if (maxReplies && replied >= maxReplies) break; // lote cheio
         try {
           let text: string;
           try {

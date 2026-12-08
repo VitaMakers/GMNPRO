@@ -26,10 +26,12 @@ export async function GET(request: Request) {
   const backfillDays = Math.max(0, Math.min(90, Number(sp.get("backfillDays") ?? sp.get("days") ?? 0) || 0));
   const positivesOnly = sp.get("positives") === "1" || sp.get("positivas") === "1";
   const dryRun = sp.get("dry") === "1";
+  // ?limit=N : posta no máximo N respostas neste disparo (lotes). 0 = sem limite.
+  const maxReplies = Math.max(0, Math.min(500, Number(sp.get("limit") ?? 0) || 0));
   try {
     const result =
       backfillDays > 0
-        ? await runAutoReplies(admin, { backfillDays, positivesOnly, dryRun })
+        ? await runAutoReplies(admin, { backfillDays, positivesOnly, dryRun, maxReplies })
         : await runAutoReplies(admin, { full: true });
     const mode = backfillDays > 0 ? (dryRun ? "backfill-dry" : "backfill") : "sweep";
     return NextResponse.json({ ok: true, mode, backfillDays, positivesOnly, sweep: result, ranAt });
