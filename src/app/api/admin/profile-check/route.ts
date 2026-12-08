@@ -54,18 +54,34 @@ export async function GET(request: Request) {
 
   const location = new URL(request.url).searchParams.get("location");
 
-  // Sem localização: lista as fichas conectadas para o admin escolher.
+  // Sem localização: testa TODAS as fichas conectadas automaticamente e já
+  // escreve o resultado em português (basta abrir o link e mandar o print).
   if (!location) {
     const { data } = await supabase
       .from("gmb_locations")
       .select("location_name, title")
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .limit(5);
+    const fichas = data ?? [];
+    if (fichas.length === 0) {
+      return NextResponse.json({ resumo: "Nenhuma ficha do Google está conectada a esta conta. Conecte o Google no sistema primeiro." });
+    }
+    const resultados = await Promise.all(
+      fichas.map(async (f) => diagnose(f.location_name as string, (f.title as string) ?? null, token)),
+    );
     return NextResponse.json({
-      instrucao: "Copie um location_name e chame de novo com ?location=<valor> para testar os blocos.",
-      fichas: data ?? [],
+      quantas_fichas: fichas.length,
+      resultados,
     });
   }
 
+  const title0 = null;
+  const unico = await diagnose(location, title0, token);
+  return NextResponse.json(unico);
+}
+
+/** Testa uma ficha e devolve um resultado legível em português. */
+async function diagnose(location: string, titleHint: string | null, token: string) {
   // Detalhes (API nova) — título + verificação.
   const detRes = await probe(`${BUSINESS_INFO}/${toLocationId(location)}?readMask=title,metadata,openInfo`, token);
   let title: string | null = null;
@@ -87,26 +103,31 @@ export async function GET(request: Request) {
 
   const anyV4Fail = !media.ok || !posts.ok || !reviews.ok;
   const sample = [media, posts, reviews].find((b) => !b.ok);
-  let diagnostico = "OK: os blocos responderam.";
-  if (anyV4Fail && sample) {
-    if (sample.httpStatus === 429) diagnostico = "LIMITE/COTA do Google (429): a cota da API v4 esgotou. Resolve com o tempo ou pedindo aumento de cota no Google Cloud.";
-    else if (sample.httpStatus === 403) diagnostico = "ACESSO NEGADO (403): o projeto do Google Cloud não tem acesso à API v4 (Business Profile) ou ela não está habilitada. Veja o corpo do erro.";
-    else if (sample.httpStatus === 404) diagnostico = "NÃO ENCONTRADO (404): esse location_name pode estar errado/ser uma ficha diferente da que você gerencia.";
-    else if (sample.httpStatus === 401) diagnostico = "TOKEN inválido (401): a conexão com o Google precisa ser refeita (reconectar o Google no sistema).";
-    else diagnostico = `Falha http ${sample.httpStatus}. Veja o corpo do erro abaixo.`;
+  let resultado: string;
+  if (!anyV4Fail) {
+    resultado = `✅ TUDO CERTO. O Google respondeu fotos (${media.count}), postagens (${posts.count}) e avaliações (${reviews.count}).`;
+  } else if (sample?.httpStatus === 403) {
+    resultado = "❌ ACESSO NEGADO (403). O projeto no Google Cloud não tem acesso à API de Perfil de Empresa (v4), ou ela não está habilitada. É preciso habilitar/solicitar acesso a essa API no Google Cloud.";
+  } else if (sample?.httpStatus === 429) {
+    resultado = "⏳ COTA DO GOOGLE ESGOTADA (429). Espere algumas horas e tente de novo, ou peça aumento de cota no Google Cloud.";
+  } else if (sample?.httpStatus === 404) {
+    resultado = "❌ FICHA NÃO ENCONTRADA (404). Esta ficha conectada não bate com a que você gerencia — provável ficha antiga/duplicada. Reconecte a ficha certa.";
+  } else if (sample?.httpStatus === 401) {
+    resultado = "🔑 CONEXÃO EXPIROU (401). Reconecte o Google no sistema (desconectar e conectar de novo).";
+  } else {
+    resultado = `❌ Falha http ${sample?.httpStatus}. Erro do Google: ${sample?.body ?? ""}`;
   }
 
-  return NextResponse.json({
-    location,
-    title,
-    verificado_api: hasVoiceOfMerchant,
-    openStatus,
-    detalhes_http: detRes.httpStatus,
-    blocos: {
-      fotos: { http: media.httpStatus, ok: media.ok, qtd: media.count, erro: media.ok ? null : media.body },
-      postagens: { http: posts.httpStatus, ok: posts.ok, qtd: posts.count, erro: posts.ok ? null : posts.body },
-      avaliacoes: { http: reviews.httpStatus, ok: reviews.ok, qtd: reviews.count, erro: reviews.ok ? null : reviews.body },
+  return {
+    ficha: titleHint ?? title ?? location,
+    verificada_no_google: hasVoiceOfMerchant === true ? "sim" : hasVoiceOfMerchant === false ? "não" : "não sei",
+    resultado,
+    detalhe_tecnico: {
+      fotos_http: media.httpStatus,
+      postagens_http: posts.httpStatus,
+      avaliacoes_http: reviews.httpStatus,
+      erro: sample?.body ?? null,
+      location_name: location,
     },
-    diagnostico,
-  });
+  };
 }
