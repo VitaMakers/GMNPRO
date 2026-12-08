@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { runAutoReplies } from "@/lib/autoReply";
 import { cronAuthorized } from "@/lib/cronAuth";
+import { getValidAccessToken } from "@/lib/google/token";
+import { fetchReviewDistribution } from "@/lib/google/reviews";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -23,6 +25,48 @@ export async function GET(request: Request) {
   //   - dry=1 : teste a seco (conta quantas seriam respondidas, não posta nada)
   // Sem backfillDays, mantém a varredura completa normal (rede de segurança 2h).
   const sp = new URL(request.url).searchParams;
+
+  // ?counts=1[&loc=<trecho do location_name ou titulo>] : contagem autoritativa
+  // do Google (total, respondidas, sem resposta) por perfil. Não posta nada.
+  if (sp.get("counts") === "1") {
+    const locFilter = (sp.get("loc") ?? "").toLowerCase();
+    const { data: list } = await admin
+      .from("review_settings")
+      .select("user_id, location_name")
+      .eq("auto_reply", true)
+      .limit(1000);
+    const rows = (list as { user_id: string; location_name: string }[]) ?? [];
+    const out: Record<string, unknown>[] = [];
+    for (const r of rows) {
+      const { data: loc } = await admin
+        .from("gmb_locations")
+        .select("title")
+        .eq("location_name", r.location_name)
+        .maybeSingle();
+      const title = (loc as { title: string | null } | null)?.title ?? null;
+      if (locFilter && !r.location_name.toLowerCase().includes(locFilter) && !(title ?? "").toLowerCase().includes(locFilter)) {
+        continue;
+      }
+      try {
+        const token = await getValidAccessToken(admin, r.user_id);
+        const dist = await fetchReviewDistribution(token, r.location_name);
+        out.push({
+          title,
+          location_name: r.location_name,
+          total: dist.total,
+          respondidas: dist.total - dist.unanswered,
+          sem_resposta: dist.unanswered,
+          media: dist.average,
+          por_estrela: dist.counts,
+        });
+      } catch (e) {
+        out.push({ title, location_name: r.location_name, erro: e instanceof Error ? e.message : "erro" });
+      }
+      if (out.length >= 8) break; // evita estourar o tempo
+    }
+    return NextResponse.json({ ok: true, mode: "counts", profiles: out, ranAt });
+  }
+
   const backfillDays = Math.max(0, Math.min(90, Number(sp.get("backfillDays") ?? sp.get("days") ?? 0) || 0));
   const positivesOnly = sp.get("positives") === "1" || sp.get("positivas") === "1";
   const dryRun = sp.get("dry") === "1";

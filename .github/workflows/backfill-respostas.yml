@@ -23,6 +23,14 @@ on:
         description: "Máximo de respostas por disparo (0=sem limite, ex.: 10 para lotes)"
         default: "0"
         required: true
+      counts:
+        description: "Só contagem autoritativa (1=sim, não posta). Usa loc para filtrar."
+        default: "0"
+        required: false
+      loc:
+        description: "Filtro de perfil para a contagem (trecho do nome/location)"
+        default: ""
+        required: false
 
 jobs:
   backfill:
@@ -34,16 +42,24 @@ jobs:
       POS: ${{ inputs.positives }}
       DRY: ${{ inputs.dry }}
       LIMIT: ${{ inputs.limit }}
+      COUNTS: ${{ inputs.counts }}
+      LOC: ${{ inputs.loc }}
     steps:
       - name: Disparar backfill
         run: |
           if [ -z "$BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
             echo "Faltam os secrets PROD_BASE_URL e/ou CRON_SECRET."; exit 1
           fi
-          url="$BASE_URL/api/cron/review-sweep?backfillDays=$DAYS&positives=$POS"
-          if [ "$DRY" = "1" ]; then url="$url&dry=1"; fi
-          if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then url="$url&limit=$LIMIT"; fi
-          echo "Executando backfill: days=$DAYS positives=$POS dry=$DRY limit=$LIMIT"
+          if [ "$COUNTS" = "1" ]; then
+            url="$BASE_URL/api/cron/review-sweep?counts=1"
+            if [ -n "$LOC" ]; then url="$url&loc=$(printf '%s' "$LOC" | sed 's/ /%20/g')"; fi
+            echo "Executando CONTAGEM: loc=$LOC"
+          else
+            url="$BASE_URL/api/cron/review-sweep?backfillDays=$DAYS&positives=$POS"
+            if [ "$DRY" = "1" ]; then url="$url&dry=1"; fi
+            if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then url="$url&limit=$LIMIT"; fi
+            echo "Executando backfill: days=$DAYS positives=$POS dry=$DRY limit=$LIMIT"
+          fi
           body=$(curl -sS --max-time 290 -w $'\n%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "$url")
           code=$(printf '%s' "$body" | tail -1)
           echo "HTTP $code"
