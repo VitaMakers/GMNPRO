@@ -45,13 +45,21 @@ export async function POST(request: Request) {
     if (!dataForSeoConfigured()) {
       return NextResponse.json({ ok: true, keywords: ideas.map((k) => ({ keyword: k, volume: null, competition: null })), volumes: false });
     }
-    const vols = await searchVolumes(ideas);
-    const byKw = new Map(vols.map((v) => [v.keyword, v]));
-    const keywords = ideas
-      .map((k) => byKw.get(k.toLowerCase()) ?? { keyword: k, volume: 0, competition: null })
-      .sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0));
-    return NextResponse.json({ ok: true, keywords, volumes: true });
+    // Volumes vêm do DataForSEO. Se essa consulta falhar (ex.: saldo zerado),
+    // não derruba a sugestão: devolve as palavras-chave da IA sem o volume.
+    try {
+      const vols = await searchVolumes(ideas);
+      const byKw = new Map(vols.map((v) => [v.keyword, v]));
+      const keywords = ideas
+        .map((k) => byKw.get(k.toLowerCase()) ?? { keyword: k, volume: 0, competition: null })
+        .sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0));
+      return NextResponse.json({ ok: true, keywords, volumes: true });
+    } catch (volErr) {
+      console.error("[keywords] volumes DataForSEO falharam:", volErr instanceof Error ? volErr.message : String(volErr));
+      return NextResponse.json({ ok: true, keywords: ideas.map((k) => ({ keyword: k, volume: null, competition: null })), volumes: false });
+    }
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    console.error("[keywords] falha ao gerar sugestões:", e instanceof Error ? e.message : String(e));
+    return NextResponse.json({ error: "falha", detail: "Não foi possível gerar as palavras-chave agora. Tente novamente em instantes." }, { status: 502 });
   }
 }

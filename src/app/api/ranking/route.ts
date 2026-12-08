@@ -113,6 +113,13 @@ export async function POST(request: Request) {
     if (msg === "sem_coordenadas") {
       return NextResponse.json({ error: "sem_coordenadas", detail: "Não foi possível localizar esta empresa no mapa. Tente buscar de novo pelo nome com a cidade." }, { status: 422 });
     }
-    return NextResponse.json({ error: "falha", detail: msg }, { status: 502 });
+    // Loga o erro técnico real no servidor, mas nunca mostra o detalhe cru do
+    // provedor para o cliente. Créditos já estornados acima.
+    console.error("[ranking] falha na analise DataForSEO:", msg);
+    const semSaldo = /\b402\b|40200|payment required|insufficient|balance/i.test(msg);
+    const detail = semSaldo
+      ? "A análise de ranking está temporariamente indisponível. Tente novamente em alguns minutos. Nenhum crédito foi cobrado."
+      : "Não foi possível concluir a análise agora. Tente novamente em instantes. Nenhum crédito foi cobrado.";
+    return NextResponse.json({ error: "falha", detail, credits }, { status: 502 });
   }
 }
