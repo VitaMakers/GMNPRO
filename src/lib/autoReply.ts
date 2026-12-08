@@ -47,7 +47,13 @@ export async function runAutoReplies(
   profiles: number;
   replied: number;
   wouldReply?: number;
-  perProfile?: { location_name: string; title: string | null; count: number }[];
+  perProfile?: {
+    location_name: string;
+    title: string | null;
+    positives: number;
+    negatives: number;
+    total: number;
+  }[];
 }> {
   // full = varredura completa (cron a cada 2h): ignora o throttle e cobre TODOS
   // os perfis, como rede de segurança para nada escapar do ciclo de 15 min.
@@ -65,7 +71,13 @@ export async function runAutoReplies(
   const nowIso = new Date().toISOString();
   const cutoff = new Date(Date.now() - THROTTLE_MS).toISOString();
   let wouldReply = 0;
-  const perProfile: { location_name: string; title: string | null; count: number }[] = [];
+  const perProfile: {
+    location_name: string;
+    title: string | null;
+    positives: number;
+    negatives: number;
+    total: number;
+  }[] = [];
 
   let query = admin
     .from("review_settings")
@@ -109,7 +121,9 @@ export async function runAutoReplies(
 
     try {
       const token = await getValidAccessToken(admin, s.user_id);
-      const reviews = await listReviewsFull(token, s.location_name);
+      // No backfill paginamos (perfis movimentados têm não respondidas além da
+      // 1ª página); no ciclo normal, 1 página (rápido).
+      const reviews = await listReviewsFull(token, s.location_name, backfill ? 12 : 1);
 
       // Apenas NOVAS (criadas após a linha de corte), ainda sem resposta e NÃO
       // negativas (negativas nunca são respondidas automaticamente).
@@ -124,10 +138,16 @@ export async function runAutoReplies(
         })
         .sort((a, b) => new Date(a.createTime!).getTime() - new Date(b.createTime!).getTime());
 
-      // Teste a seco: só conta quantas seriam respondidas, não posta nada e não
-      // mexe na linha de corte.
+      // Teste a seco / análise: conta as NÃO respondidas na janela, separando
+      // positivas (4–5★) de negativas (1–3★). Não posta nada nem mexe na linha
+      // de corte.
       if (dryRun) {
-        if (novas.length) {
+        const inWindow = reviews.filter(
+          (r) => !r.replied && r.createTime && new Date(r.createTime).getTime() >= boundaryMs,
+        );
+        const positives = inWindow.filter((r) => r.rating >= 4).length;
+        const negatives = inWindow.filter((r) => r.rating > 0 && r.rating <= 3).length;
+        if (inWindow.length) {
           const { data: loc } = await admin
             .from("gmb_locations")
             .select("title")
@@ -136,9 +156,11 @@ export async function runAutoReplies(
           perProfile.push({
             location_name: s.location_name,
             title: (loc as { title: string | null } | null)?.title ?? null,
-            count: novas.length,
+            positives,
+            negatives,
+            total: inWindow.length,
           });
-          wouldReply += novas.length;
+          wouldReply += positivesOnly ? positives : inWindow.length;
         }
         continue;
       }
