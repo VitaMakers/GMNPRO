@@ -20,10 +20,23 @@ export async function GET(request: Request) {
 
   try {
     const token = await getValidAccessToken(supabase, user.id);
-    // Pendentes: todas SEM resposta (histórico completo). Senão: recentes.
-    const reviews = pendentes
-      ? await fetchUnansweredReviews(token, location)
-      : await listReviewsFull(token, location);
+    let reviews;
+    if (pendentes) {
+      // Só as sem resposta (histórico completo).
+      reviews = await fetchUnansweredReviews(token, location);
+    } else {
+      // Caixa de avaliações: TODAS as sem resposta (para "A responder" refletir
+      // o total real, não só as 50 do topo) + as respondidas recentes (para
+      // "Já respondidas" e para a IA evitar repetir respostas). Antes só trazia
+      // 1 página (50), então perfis movimentados mostravam poucas pendentes.
+      const [unanswered, recent] = await Promise.all([
+        fetchUnansweredReviews(token, location),
+        listReviewsFull(token, location, 1),
+      ]);
+      const answeredRecent = recent.filter((r) => r.replied);
+      const seen = new Set(unanswered.map((r) => r.name));
+      reviews = [...unanswered, ...answeredRecent.filter((r) => !seen.has(r.name))];
+    }
     return NextResponse.json({ ok: true, reviews });
   } catch (e) {
     return NextResponse.json(
