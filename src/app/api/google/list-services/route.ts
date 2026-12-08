@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { reportAuth } from "@/lib/reportAuth";
 import { getValidAccessToken } from "@/lib/google/token";
 import { getServiceItems } from "@/lib/google/business";
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
     const services = await getServiceItems(accessToken, location);
     return NextResponse.json({ ok: true, total: services.length, items: services });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "erro";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[google/list-services] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

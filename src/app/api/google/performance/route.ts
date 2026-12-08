@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { reportAuth } from "@/lib/reportAuth";
 import { getValidAccessToken } from "@/lib/google/token";
 import {
@@ -213,7 +214,7 @@ export async function GET(request: Request) {
       reviewLink,
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "erro";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[google/performance] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

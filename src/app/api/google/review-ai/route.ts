@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { createClient } from "@/lib/supabase/server";
 import { getValidAccessToken } from "@/lib/google/token";
 import { fetchReviewTexts } from "@/lib/google/reviews";
@@ -31,6 +32,7 @@ export async function GET(request: Request) {
     const insights = await summarizeReviews(texts);
     return NextResponse.json({ ok: true, ...insights, count: texts.length });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    console.error("[google/review-ai] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

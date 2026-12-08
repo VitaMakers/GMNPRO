@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { reportAuth } from "@/lib/reportAuth";
 import { getValidAccessToken } from "@/lib/google/token";
 import { fetchReviewTexts } from "@/lib/google/reviews";
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
     const keywords = reviewKeywords(texts, { min: 3, top: 24 });
     return NextResponse.json({ ok: true, count: texts.length, keywords });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    console.error("[google/review-keywords] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { createClient } from "@/lib/supabase/server";
 import { getValidAccessToken } from "@/lib/google/token";
 import { runProfileAudit } from "@/lib/google/audit";
@@ -65,9 +66,7 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({ ok: true, ...result, snapshot: snap });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "erro ao analisar o perfil" },
-      { status: 502 },
-    );
+    console.error("[google/audit-profile] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }
