@@ -72,33 +72,47 @@ export interface FullReview {
   replyComment: string | null;
 }
 
-/** Lista as avaliações com dados completos para a tela de resposta com IA. */
+/** Lista as avaliações com dados completos para a tela de resposta com IA.
+ *  maxPages: quantas páginas de 50 buscar. O padrão é 1 (ciclo rápido, leve).
+ *  Para varreduras/recuperações use mais páginas: num perfil movimentado, as
+ *  avaliações já respondidas sobem no topo (orderBy=updateTime) e empurram as
+ *  não respondidas para páginas seguintes. */
 export async function listReviewsFull(
   accessToken: string,
   accountLocation: string,
+  maxPages = 1,
 ): Promise<FullReview[]> {
-  const url = `${LEGACY_V4}/${accountLocation}/reviews?pageSize=50&orderBy=updateTime%20desc`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (!res.ok) throw new Error(`reviews ${res.status}: ${await res.text()}`);
-  const data = (await res.json()) as {
-    reviews?: {
-      name?: string;
-      starRating?: string;
-      comment?: string;
-      createTime?: string;
-      reviewer?: { displayName?: string };
-      reviewReply?: { comment?: string };
-    }[];
+  type RawReview = {
+    name?: string;
+    starRating?: string;
+    comment?: string;
+    createTime?: string;
+    reviewer?: { displayName?: string };
+    reviewReply?: { comment?: string };
   };
-  return (data.reviews ?? []).map((r) => ({
-    name: r.name ?? "",
-    reviewer: r.reviewer?.displayName ?? "Cliente",
-    rating: STAR[r.starRating ?? ""] ?? 0,
-    comment: r.comment ?? "",
-    createTime: r.createTime ?? "",
-    replied: !!r.reviewReply?.comment,
-    replyComment: r.reviewReply?.comment ?? null,
-  }));
+  const out: FullReview[] = [];
+  let pageToken: string | undefined;
+  let pages = 0;
+  do {
+    let url = `${LEGACY_V4}/${accountLocation}/reviews?pageSize=50&orderBy=updateTime%20desc`;
+    if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!res.ok) throw new Error(`reviews ${res.status}: ${await res.text()}`);
+    const data = (await res.json()) as { reviews?: RawReview[]; nextPageToken?: string };
+    for (const r of data.reviews ?? []) {
+      out.push({
+        name: r.name ?? "",
+        reviewer: r.reviewer?.displayName ?? "Cliente",
+        rating: STAR[r.starRating ?? ""] ?? 0,
+        comment: r.comment ?? "",
+        createTime: r.createTime ?? "",
+        replied: !!r.reviewReply?.comment,
+        replyComment: r.reviewReply?.comment ?? null,
+      });
+    }
+    pageToken = data.nextPageToken;
+  } while (pageToken && ++pages < maxPages);
+  return out;
 }
 
 export interface ReviewDistribution {
