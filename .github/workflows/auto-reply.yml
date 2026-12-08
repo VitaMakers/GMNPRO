@@ -1,0 +1,63 @@
+name: Resposta automática e publicação (agendador)
+
+# O plano Vercel Hobby só permite cron 1x/dia. Este workflow do GitHub é o
+# agendador de frequência real: chama os endpoints de cron da aplicação a
+# cada 15 min (publicar posts agendados + responder avaliações novas) e a
+# cada 2h (varredura completa de avaliações, rede de segurança).
+#
+# Pré-requisitos (uma vez só), em Settings > Secrets and variables > Actions:
+#   - PROD_BASE_URL : URL de produção, ex.: https://seuapp.vercel.app  (sem barra no fim)
+#   - CRON_SECRET   : o MESMO valor que está no Vercel (Environment Variables)
+#
+# Observação: agendamentos do GitHub Actions são "melhor esforço" e podem
+# atrasar alguns minutos sob carga. Os crons diários da Vercel seguem como
+# rede de segurança.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *" # publicação + resposta automática
+    - cron: "0 */2 * * *" # varredura completa de avaliações
+  workflow_dispatch: {} # permite disparar manualmente pela aba Actions
+
+concurrency:
+  group: auto-reply
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # roda no ciclo de 15 min e quando disparado manualmente
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/15 * * * *'
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ secrets.PROD_BASE_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Disparar /api/cron/publish
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Faltam os secrets PROD_BASE_URL e/ou CRON_SECRET."; exit 1
+          fi
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$BASE_URL/api/cron/publish")
+          echo "publish -> HTTP $code"
+          test "$code" = "200"
+
+  sweep:
+    # roda na varredura de 2h e quando disparado manualmente
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 */2 * * *'
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ secrets.PROD_BASE_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Disparar /api/cron/review-sweep
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Faltam os secrets PROD_BASE_URL e/ou CRON_SECRET."; exit 1
+          fi
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$BASE_URL/api/cron/review-sweep")
+          echo "sweep -> HTTP $code"
+          test "$code" = "200"
