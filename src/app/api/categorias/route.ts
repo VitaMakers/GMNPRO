@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import { getValidAccessToken } from "@/lib/google/token";
@@ -20,6 +21,7 @@ export async function GET(request: Request) {
     const categories = await searchCategories(token, q);
     return NextResponse.json({ categories });
   } catch (e) {
-    return NextResponse.json({ error: "falhou", detail: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    console.error("[categorias] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "falhou", detail: friendlyGoogleError(e) }, { status: 502 });
   }
 }

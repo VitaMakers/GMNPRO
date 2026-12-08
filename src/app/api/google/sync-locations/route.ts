@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { createClient } from "@/lib/supabase/server";
 import { getValidAccessToken } from "@/lib/google/token";
 import { listAccounts, listLocations } from "@/lib/google/business";
@@ -61,6 +62,7 @@ export async function POST() {
     if (/ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient authentication scopes|PERMISSION_DENIED/i.test(message)) {
       return NextResponse.json({ error: "escopo_insuficiente" }, { status: 403 });
     }
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[google/sync-locations] falha:", message);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { reportAuth } from "@/lib/reportAuth";
 import { getValidAccessToken } from "@/lib/google/token";
 import { listQuestions } from "@/lib/google/business";
@@ -19,6 +20,7 @@ export async function GET(request: Request) {
     const questions = await listQuestions(token, location);
     return NextResponse.json({ ok: true, total: questions.length, items: questions.slice(0, 12) });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    console.error("[google/questions] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { reportAuth } from "@/lib/reportAuth";
 import { getValidAccessToken } from "@/lib/google/token";
 import { fetchReviewDistribution } from "@/lib/google/reviews";
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
     const dist = await fetchReviewDistribution(token, location);
     return NextResponse.json({ ok: true, ...dist });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    console.error("[google/review-breakdown] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

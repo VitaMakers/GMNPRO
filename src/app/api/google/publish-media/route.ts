@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { createClient } from "@/lib/supabase/server";
 import { getValidAccessToken } from "@/lib/google/token";
 import { createMediaItem } from "@/lib/google/business";
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     const created = await createMediaItem(accessToken, locationName, mediaUrl);
     return NextResponse.json({ ok: true, name: created.name });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "erro";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[google/publish-media] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: friendlyGoogleError(e) }, { status: 502 });
   }
 }

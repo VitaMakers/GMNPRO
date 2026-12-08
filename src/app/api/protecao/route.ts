@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/access";
 import { getValidAccessToken } from "@/lib/google/token";
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ error: "acao_invalida" }, { status: 400 });
   } catch (e) {
-    return NextResponse.json({ error: "falhou", detail: e instanceof Error ? e.message : "erro" }, { status: 502 });
+    console.error("[protecao] falha:", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "falhou", detail: friendlyGoogleError(e) }, { status: 502 });
   }
 }
