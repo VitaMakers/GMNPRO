@@ -42,6 +42,9 @@ export async function POST(request: Request) {
     hasSpecialHours: prof.hasSpecialHours, videoCount: prof.videoCount, verified: prof.verified,
     hasLogo: prof.hasLogo, reviewReplies: prof.ownerReplies, reviewsSampled: prof.reviewsSampled,
     photos360: prof.photos360, lastPost: prof.lastPost, source: "extension",
+    claimPromptSeen: prof.claimPromptSeen,
+    reviewsKnown: prof.reviewsKnown, mediaKnown: prof.mediaKnown, postsKnown: prof.postsKnown,
+    qaKnown: prof.qaKnown, aboutKnown: prof.aboutKnown,
   };
   // Se for um cliente conectado do usuário, usa capa/logo/fotos REAIS do Google.
   await enrichWithRealData(place, user.id);

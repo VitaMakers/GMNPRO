@@ -15,6 +15,8 @@ export interface ExtScrape {
   reviewsText?: string;
   mediaText?: string;
   postsText?: string;
+  qaText?: string;
+  aboutText?: string;
 }
 
 export interface ParsedProfile {
@@ -26,6 +28,11 @@ export interface ParsedProfile {
   attributesCount?: number; attributes?: string[]; foundingDate?: string; mapsUri?: string;
   secondaryCount?: number; hasSpecialHours?: boolean; videoCount?: number; hasLogo?: boolean; ownerReplies?: number; reviewsSampled?: number;
   photos360?: boolean; lastPost?: string;
+  // Sinais de CONFIANÇA: quais seções a extensão realmente conseguiu abrir/ler.
+  // Quando uma seção não foi capturada, o servidor marca o item como
+  // "não confirmado" em vez de afirmar ausência.
+  claimPromptSeen?: boolean; // viu o aviso "Reivindicar/Seja o proprietário"
+  reviewsKnown?: boolean; mediaKnown?: boolean; postsKnown?: boolean; qaKnown?: boolean; aboutKnown?: boolean;
 }
 
 export function parseScrape(x: ExtScrape): ParsedProfile {
@@ -84,19 +91,35 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
     }
   }
 
-  // Descrição
+  // Blocos finos capturados ao abrir cada aba no Maps (vazios = não lidos).
+  const RT = x.reviewsText ?? "";
+  const MT = x.mediaText ?? "";
+  const PT = x.postsText ?? "";
+  const QT = x.qaText ?? "";
+  const AB = x.aboutText ?? "";
+
+  // Descrição: preferir o texto da aba "Sobre" (confiável); senão, o texto geral.
   let description: string | undefined;
-  const di = T.search(/Do estabelecimento|Sobre este|Descrição/i);
-  if (di >= 0) description = T.slice(di, di + 500).replace(/^[^\n]*\n/, "").split("\n").filter(Boolean).slice(0, 3).join(" ").trim();
+  const descSrc = AB || T;
+  const di = descSrc.search(/Do estabelecimento|Sobre este|Descrição/i);
+  if (di >= 0) description = descSrc.slice(di, di + 500).replace(/^[^\n]*\n/, "").split("\n").filter(Boolean).slice(0, 3).join(" ").trim();
 
   // Posts e Q&A só são confiáveis no Maps (na Busca há seções genéricas).
-  const postsCount = x.isMaps ? (() => { const m = T.match(/(\d+)\s*(?:novidades|postagens|atualizações)/i); return m ? parseInt(m[1], 10) : undefined; })() : undefined;
+  const postsCount = x.isMaps ? (() => { const src = PT || T; const m = src.match(/(\d+)\s*(?:novidades|postagens|atualizações)/i); return m ? parseInt(m[1], 10) : undefined; })() : undefined;
+  // Q&A: contagem total pelo marcador "(N)"/"N perguntas"; respondidas contadas
+  // de verdade no texto da aba de Perguntas (não mais "achou 'respondido' => todas").
+  const qaSrc = QT || T;
   const qaCount = (() => {
-    const m = T.match(/perguntas?\s*[\(（]\s*(\d+)\s*[\)）]/i)  // "Ver todas as perguntas (1)"
-      || T.match(/(\d+)\s*perguntas?\b/i);
+    const m = qaSrc.match(/perguntas?\s*[\(（]\s*(\d+)\s*[\)）]/i)  // "Ver todas as perguntas (1)"
+      || qaSrc.match(/(\d+)\s*perguntas?\b/i);
     return m ? parseInt(m[1], 10) : undefined;
   })();
-  const qaAnswered = qaCount && /respondid/i.test(T) ? qaCount : undefined;
+  const qaAnswered = (() => {
+    if (!qaCount) return undefined;
+    if (!QT) return undefined; // aba de Perguntas não foi aberta → não confirmar
+    const ans = (QT.match(/\brespost[ao]s?\b|respondid/gi) || []).length;
+    return Math.min(qaCount, ans);
+  })();
 
   const founding = find(/(?:Aberto desde|Inaugurado em|Fundado em|Estabelecido em|Há (\d+) anos)/i);
 
@@ -110,16 +133,19 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
 
   const hasHours = /\b(Aberto|Fechado|Horário|Fecha|Abre às|Abre)\b/i.test(T);
   const hasSpecialHours = /feriado|Horário especial|horário comercial especial|Horas especiais/i.test(T);
-  const verified = !/Reivindicar|Reivindique|É você o propriet|Seja o propriet|É o seu negócio/i.test(T);
-  const RT = x.reviewsText ?? "";
-  const MT = x.mediaText ?? "";
-  const PT = x.postsText ?? "";
-  const photos360 = /\b360\b|esféric/i.test(MT);
+  // Verificação: a página pública não traz um selo de "verificado". O único sinal
+  // é o aviso "Reivindicar/Seja o proprietário" (que indica NÃO reivindicado).
+  // Visto o aviso => verified=false (confiável). Sem o aviso => undefined (não dá
+  // para confirmar só pela ficha pública); o servidor marca "não confirmado".
+  const claimPromptSeen = /Reivindicar|Reivindique|É você o propriet|Seja o propriet|É o seu negócio/i.test(T);
+  const verified = claimPromptSeen ? false : undefined;
+  const photos360 = MT ? /\b360\b|esféric/i.test(MT) : undefined;
   const lastPost = (() => { const m = PT.match(/(há|faz)\s+([^\n.,]{1,20})/i); return m ? m[0] : undefined; })();
   const ownerReplies = (RT.match(/Resposta d[oa] propriet[áa]ri|Response from the owner/gi) || []).length;
   const reviewsSampled = (RT.match(/\b(há|faz)\s+\d|\d+\s+(dia|semana|mês|mes|ano)s?\s+atrás|ago\b/gi) || []).length || undefined;
-  const videoCount = (() => { const m = T.match(/(\d+)\s*vídeos?/i); return m ? parseInt(m[1], 10) : (/\bvídeos?\b/i.test(T) ? 1 : 0); })();
-  // Categorias secundárias: tenta "Categorias: A, B" (raro no painel público)
+  const videoCount = (() => { const src = MT || T; const m = src.match(/(\d+)\s*vídeos?/i); return m ? parseInt(m[1], 10) : (/\bvídeos?\b/i.test(src) ? 1 : 0); })();
+  // Categorias secundárias: "Categorias: A, B" quase nunca aparece na ficha
+  // pública. Só confirmamos PRESENÇA; ausência vira "não confirmado" no servidor.
   const secMatch = T.match(/Categorias?:\s*([^\n]{3,200})/i);
   const secondaryCount = secMatch ? Math.max(0, secMatch[1].split(/,|·/).filter((x) => x.trim()).length - 1) : 0;
   const businessStatus = /Fechado permanentemente|Encerrado definitivamente/i.test(T) ? "CLOSED_PERMANENTLY" : "OPERATIONAL";
@@ -133,5 +159,7 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
     foundingDate: founding, mapsUri: x.mapsUri,
     secondaryCount, hasSpecialHours, videoCount, verified, hasLogo: false,
     ownerReplies, reviewsSampled, photos360, lastPost,
+    claimPromptSeen,
+    reviewsKnown: !!RT, mediaKnown: !!MT, postsKnown: !!PT, qaKnown: !!QT, aboutKnown: !!AB,
   };
 }
