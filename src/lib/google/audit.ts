@@ -117,11 +117,20 @@ interface MediaItem {
 }
 
 async function listMediaRaw(token: string, accountLocation: string): Promise<MediaItem[]> {
-  const data = await getJson<{ mediaItems?: MediaItem[] }>(
-    `${LEGACY_V4}/${accountLocation}/media?pageSize=100`,
-    token,
-  );
-  return data.mediaItems ?? [];
+  // Pagina TODAS as mídias (até ~1000). Sem isso, pegávamos só as 100 mais
+  // recentes e perdíamos a foto de CAPA/LOGO quando era antiga (definida uma
+  // vez, lá atrás) em perfis com muitas fotos — marcando "sem capa" por engano.
+  const out: MediaItem[] = [];
+  let pageToken: string | undefined;
+  let pages = 0;
+  do {
+    let url = `${LEGACY_V4}/${accountLocation}/media?pageSize=100`;
+    if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
+    const data = await getJson<{ mediaItems?: MediaItem[]; nextPageToken?: string }>(url, token);
+    for (const m of data.mediaItems ?? []) out.push(m);
+    pageToken = data.nextPageToken;
+  } while (pageToken && ++pages < 10);
+  return out;
 }
 
 interface LocalPost {
