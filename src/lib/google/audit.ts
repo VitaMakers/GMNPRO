@@ -149,7 +149,22 @@ async function listLocalPosts(token: string, accountLocation: string): Promise<L
 
 interface RawReview {
   createTime?: string;
+  updateTime?: string;
   reviewReply?: { comment?: string };
+}
+
+/**
+ * Data que o Google EXIBE para a avaliação (a mais recente entre criação e
+ * edição do cliente). O updateTime da avaliação sobe quando o CLIENTE edita a
+ * avaliação, mas NÃO sobe quando o dono responde (a resposta tem o seu próprio
+ * updateTime), então isto reflete exatamente o "há X dias"/"Editado há X dias"
+ * mostrado no Google, sem inflar com respostas do proprietário.
+ */
+function reviewDisplayMs(r: RawReview): number | null {
+  const c = r.createTime ? new Date(r.createTime).getTime() : NaN;
+  const u = r.updateTime ? new Date(r.updateTime).getTime() : NaN;
+  const ms = Math.max(Number.isFinite(c) ? c : -Infinity, Number.isFinite(u) ? u : -Infinity);
+  return Number.isFinite(ms) ? ms : null;
 }
 
 async function listReviews(
@@ -389,13 +404,16 @@ export async function runProfileAudit(
         done: replied >= Math.ceil(reviews.length * 0.9),
         detail: `${replied}/${reviews.length} respondidas`,
       };
-      const recentReview = reviews.some(
-        (r) => r.createTime && daysSince(new Date(r.createTime).getTime()) <= 30,
-      );
+      // Usa a data que o Google EXIBE (criação ou edição do cliente), para o
+      // relatório não divergir do que aparece no Google ("Editado há 1 semana").
+      const recentReview = reviews.some((r) => {
+        const ms = reviewDisplayMs(r);
+        return ms !== null && daysSince(ms) <= 30;
+      });
       auto.volume = { done: recentReview };
       // "Peço avaliações": última avaliação há 1–5 dias = bom; 6–7 = razoável; >7 = fraco.
       const newest = Math.min(
-        ...reviews.filter((r) => r.createTime).map((r) => daysSince(new Date(r.createTime!).getTime())),
+        ...reviews.map(reviewDisplayMs).filter((ms): ms is number => ms !== null).map((ms) => daysSince(ms)),
       );
       if (Number.isFinite(newest)) {
         const status = newest <= 5 ? "bom" : newest <= 7 ? "razoavel" : "fraco";
