@@ -106,6 +106,14 @@ export async function GET(request: Request) {
     for (const r of match.slice(0, 6)) {
       try {
         const token = await getValidAccessToken(admin, r.user_id);
+        // placeId + link da ficha conectada (para abrir e comparar com a pública).
+        let placeId: string | null = null;
+        try {
+          const locId = (r.location_name.match(/locations\/[^/]+/) ?? [r.location_name])[0];
+          const detRes = await fetch(`https://mybusinessbusinessinformation.googleapis.com/v1/${locId}?readMask=metadata`, { headers: { Authorization: `Bearer ${token}` } });
+          const det = (await detRes.json()) as { metadata?: { placeId?: string } };
+          placeId = det.metadata?.placeId ?? null;
+        } catch { /* ignora */ }
         const url = `https://mybusiness.googleapis.com/v4/${r.location_name}/reviews?pageSize=50&orderBy=updateTime%20desc`;
         const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
         const text = await res.text();
@@ -135,6 +143,9 @@ export async function GET(request: Request) {
           ficha: r.title ?? r.location_name,
           location_name: r.location_name,
           http: res.status,
+          placeId,
+          ver_no_google: placeId ? `https://search.google.com/local/reviews?placeid=${placeId}` : null,
+          maps: placeId ? `https://www.google.com/maps/place/?q=place_id:${placeId}` : null,
           total_no_google: total,
           vieram_na_1a_pagina: fetched,
           mais_recentes: recentes.length ? recentes : text.slice(0, 200),
