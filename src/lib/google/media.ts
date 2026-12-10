@@ -27,6 +27,21 @@ async function listAllMedia(accessToken: string, accountLocation: string): Promi
   return out;
 }
 
+/** Resumo REAL de capa/logo/fotos (categorias do Business Profile), paginando
+ *  todas as mídias. Usado para dar certeza na pré-análise de cliente conectado. */
+export async function fetchMediaSummary(
+  accessToken: string,
+  accountLocation: string,
+): Promise<{ hasCover: boolean; hasLogo: boolean; photoCount: number }> {
+  const all = await listAllMedia(accessToken, accountLocation);
+  const has = (c: string) => all.some((m) => m.locationAssociation?.category === c);
+  return {
+    hasCover: has("COVER"),
+    hasLogo: has("PROFILE") || has("LOGO"),
+    photoCount: all.filter((m) => m.mediaFormat === "PHOTO").length,
+  };
+}
+
 /**
  * Tenta descobrir a melhor imagem para representar o local:
  * prioriza PROFILE (logo), depois COVER, depois qualquer foto.
