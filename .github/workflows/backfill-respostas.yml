@@ -27,6 +27,10 @@ on:
         description: "Só contagem autoritativa (1=sim, não posta). Usa loc para filtrar."
         default: "0"
         required: false
+      check:
+        description: "Diagnóstico de avaliações (1=sim, read-only). Usa loc para filtrar."
+        default: "0"
+        required: false
       loc:
         description: "Filtro de perfil para a contagem (trecho do nome/location)"
         default: ""
@@ -43,6 +47,7 @@ jobs:
       DRY: ${{ inputs.dry }}
       LIMIT: ${{ inputs.limit }}
       COUNTS: ${{ inputs.counts }}
+      CHECK: ${{ inputs.check }}
       LOC: ${{ inputs.loc }}
     steps:
       - name: Disparar backfill
@@ -50,7 +55,11 @@ jobs:
           if [ -z "$BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
             echo "Faltam os secrets PROD_BASE_URL e/ou CRON_SECRET."; exit 1
           fi
-          if [ "$COUNTS" = "1" ]; then
+          if [ "$CHECK" = "1" ]; then
+            url="$BASE_URL/api/cron/review-sweep?reviewscheck=1"
+            if [ -n "$LOC" ]; then url="$url&loc=$(printf '%s' "$LOC" | sed 's/ /%20/g')"; fi
+            echo "Executando DIAGNÓSTICO de avaliações: loc=$LOC"
+          elif [ "$COUNTS" = "1" ]; then
             url="$BASE_URL/api/cron/review-sweep?counts=1"
             if [ -n "$LOC" ]; then url="$url&loc=$(printf '%s' "$LOC" | sed 's/ /%20/g')"; fi
             echo "Executando CONTAGEM: loc=$LOC"
