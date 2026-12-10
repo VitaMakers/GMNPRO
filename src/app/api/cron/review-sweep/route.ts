@@ -85,6 +85,67 @@ export async function GET(request: Request) {
     }
   }
 
+  // ?reviewscheck=1&loc=<trecho> : DIAGNÓSTICO (read-only). Mostra o que o Google
+  // realmente devolve de avaliações para a(s) ficha(s): total, quantas vieram na
+  // 1ª página, e as 5 mais recentes (createTime/updateTime/respondida). Serve
+  // para achar ficha duplicada/antiga ou dado desatualizado. Não posta nada.
+  if (sp.get("reviewscheck") === "1") {
+    const locFilter = (sp.get("loc") ?? "").toLowerCase();
+    const { data: list } = await admin
+      .from("gmb_locations")
+      .select("user_id, location_name, title")
+      .limit(2000);
+    const rows = (list as { user_id: string; location_name: string; title: string | null }[] | null) ?? [];
+    const match = rows.filter(
+      (r) =>
+        !locFilter ||
+        r.location_name.toLowerCase().includes(locFilter) ||
+        (r.title ?? "").toLowerCase().includes(locFilter),
+    );
+    const out: Record<string, unknown>[] = [];
+    for (const r of match.slice(0, 6)) {
+      try {
+        const token = await getValidAccessToken(admin, r.user_id);
+        const url = `https://mybusiness.googleapis.com/v4/${r.location_name}/reviews?pageSize=50&orderBy=updateTime%20desc`;
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        const text = await res.text();
+        let total: number | null = null;
+        let fetched = 0;
+        let recentes: Record<string, unknown>[] = [];
+        try {
+          const j = JSON.parse(text) as {
+            reviews?: { starRating?: string; createTime?: string; updateTime?: string; reviewReply?: { comment?: string }; reviewer?: { displayName?: string } }[];
+            totalReviewCount?: number;
+          };
+          total = j.totalReviewCount ?? null;
+          const revs = j.reviews ?? [];
+          fetched = revs.length;
+          recentes = [...revs]
+            .sort((a, b) => new Date(b.createTime ?? 0).getTime() - new Date(a.createTime ?? 0).getTime())
+            .slice(0, 5)
+            .map((rv) => ({
+              autor: rv.reviewer?.displayName ?? "?",
+              estrelas: rv.starRating,
+              criada: rv.createTime,
+              atualizada: rv.updateTime,
+              respondida: !!rv.reviewReply?.comment,
+            }));
+        } catch { /* corpo não-JSON (erro do Google) */ }
+        out.push({
+          ficha: r.title ?? r.location_name,
+          location_name: r.location_name,
+          http: res.status,
+          total_no_google: total,
+          vieram_na_1a_pagina: fetched,
+          mais_recentes: recentes.length ? recentes : text.slice(0, 200),
+        });
+      } catch (e) {
+        out.push({ ficha: r.title ?? r.location_name, location_name: r.location_name, erro: e instanceof Error ? e.message : "erro" });
+      }
+    }
+    return NextResponse.json({ ok: true, mode: "reviewscheck", loc: locFilter, achou: match.length, perfis: out, ranAt });
+  }
+
   const backfillDays = Math.max(0, Math.min(90, Number(sp.get("backfillDays") ?? sp.get("days") ?? 0) || 0));
   const positivesOnly = sp.get("positives") === "1" || sp.get("positivas") === "1";
   const dryRun = sp.get("dry") === "1";
