@@ -411,12 +411,12 @@ export async function runProfileAudit(
         return ms !== null && daysSince(ms) <= 30;
       });
       auto.volume = { done: recentReview };
-      // "Peço avaliações": última avaliação há 1–5 dias = bom; 6–7 = razoável; >7 = fraco.
+      // "Peço avaliações": última avaliação há até 7 dias = bom; 8–15 = razoável; >15 = fraco.
       const newest = Math.min(
         ...reviews.map(reviewDisplayMs).filter((ms): ms is number => ms !== null).map((ms) => daysSince(ms)),
       );
       if (Number.isFinite(newest)) {
-        const status = newest <= 5 ? "bom" : newest <= 7 ? "razoavel" : "fraco";
+        const status = newest <= 7 ? "bom" : newest <= 15 ? "razoavel" : "fraco";
         auto.pedir = { done: status === "bom", status, detail: `última avaliação há ${newest} dia(s)` };
       }
     }
