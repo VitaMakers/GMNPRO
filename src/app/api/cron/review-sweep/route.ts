@@ -120,6 +120,8 @@ export async function GET(request: Request) {
         let total: number | null = null;
         let fetched = 0;
         let recentes: Record<string, unknown>[] = [];
+        let ultimaRegraAntiga: number | null = null; // só createTime
+        let ultimaRegraNova: number | null = null; // max(createTime, updateTime) = o que o Google exibe
         try {
           const j = JSON.parse(text) as {
             reviews?: { starRating?: string; createTime?: string; updateTime?: string; reviewReply?: { comment?: string }; reviewer?: { displayName?: string } }[];
@@ -128,8 +130,15 @@ export async function GET(request: Request) {
           total = j.totalReviewCount ?? null;
           const revs = j.reviews ?? [];
           fetched = revs.length;
+          const dias = (ms: number) => Math.floor((Date.now() - ms) / 86400000);
+          const createMs = revs.map((rv) => (rv.createTime ? new Date(rv.createTime).getTime() : NaN)).filter((n) => Number.isFinite(n));
+          const dispMs = revs
+            .map((rv) => Math.max(rv.createTime ? new Date(rv.createTime).getTime() : -Infinity, rv.updateTime ? new Date(rv.updateTime).getTime() : -Infinity))
+            .filter((n) => Number.isFinite(n));
+          if (createMs.length) ultimaRegraAntiga = Math.min(...createMs.map(dias));
+          if (dispMs.length) ultimaRegraNova = Math.min(...dispMs.map(dias));
           recentes = [...revs]
-            .sort((a, b) => new Date(b.createTime ?? 0).getTime() - new Date(a.createTime ?? 0).getTime())
+            .sort((a, b) => Math.max(new Date(b.createTime ?? 0).getTime(), new Date(b.updateTime ?? 0).getTime()) - Math.max(new Date(a.createTime ?? 0).getTime(), new Date(a.updateTime ?? 0).getTime()))
             .slice(0, 5)
             .map((rv) => ({
               autor: rv.reviewer?.displayName ?? "?",
@@ -148,6 +157,8 @@ export async function GET(request: Request) {
           maps: placeId ? `https://www.google.com/maps/place/?q=place_id:${placeId}` : null,
           total_no_google: total,
           vieram_na_1a_pagina: fetched,
+          ultima_avaliacao_dias_REGRA_ANTIGA: ultimaRegraAntiga,
+          ultima_avaliacao_dias_REGRA_NOVA: ultimaRegraNova,
           mais_recentes: recentes.length ? recentes : text.slice(0, 200),
         });
       } catch (e) {
