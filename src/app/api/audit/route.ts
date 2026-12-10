@@ -5,6 +5,7 @@ import { geocodeCityBR } from "@/lib/geocodeCity";
 import { businessInfo, dataForSeoConfigured, mapsProspects, type BusinessInfo } from "@/lib/dataforseo";
 import { getAccess } from "@/lib/access";
 import { preAnaliseStatus, countPreAnalise } from "@/lib/preanalise";
+import { enrichWithRealData } from "@/lib/preanaliseEnrich";
 
 const PLACES_BASE = "https://places.googleapis.com/v1";
 
@@ -249,6 +250,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "limite", message: `Você atingiu o limite de ${pa.limit} pré-análises neste mês.` }, { status: 429 });
     }
     const { place, source } = await loadPlace(placeId!, key);
+    // Se for um cliente conectado do usuário, usa capa/logo/fotos REAIS.
+    await enrichWithRealData(place, user.id);
     const report = auditPlace(place);
     await countPreAnalise(supabase, user.id);
     console.log(`[pre-analise] fonte=${source}`);

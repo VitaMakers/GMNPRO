@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { auditPlace, type PlaceData } from "@/lib/audit";
 import { parseScrape, type ExtScrape } from "@/lib/extensionParse";
+import { enrichWithRealData } from "@/lib/preanaliseEnrich";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
     hasLogo: prof.hasLogo, reviewReplies: prof.ownerReplies, reviewsSampled: prof.reviewsSampled,
     photos360: prof.photos360, lastPost: prof.lastPost, source: "extension",
   };
+  // Se for um cliente conectado do usuário, usa capa/logo/fotos REAIS do Google.
+  await enrichWithRealData(place, user.id);
   const report = auditPlace(place);
 
   const { data: saved } = await supabase

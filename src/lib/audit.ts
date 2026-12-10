@@ -48,6 +48,11 @@ export interface PlaceData {
   videoCount?: number;
   verified?: boolean;
   hasLogo?: boolean;
+  // Quando a empresa é um cliente CONECTADO, enriquecemos com dados REAIS do
+  // Google Business Profile (a Places API não diz qual foto é capa/logo).
+  // undefined = fonte não sabe (não cravar "sem capa"); true/false = certeza.
+  hasCover?: boolean;
+  realData?: boolean; // dados reais do Business Profile (cliente conectado)
   source?: "places" | "extension";
   businessStatus?: string;
   description?: string;
@@ -252,10 +257,24 @@ export function auditPlace(place: PlaceData): AuditReport {
       "Verifique o perfil pelo painel do Google para liberar todos os recursos."));
 
     const photos = place.photoCount ?? 0;
-    checks.push(check("capa", "Foto de capa", photos >= 1 ? "ok" : "fail", photos >= 1 ? 4 : 0, 4,
-      photos >= 1 ? "Foto de capa presente." : "Sem foto de capa.", "Defina uma foto de capa de alta qualidade."));
+    const real = place.realData === true;
+    // Capa: só a API do Business Profile (cliente conectado) sabe qual foto é a
+    // capa. Com dados reais, cravamos com certeza; na análise externa (Places)
+    // NÃO afirmamos "sem capa" — só sinalizamos que não dá para confirmar.
+    if (place.hasCover === true) {
+      checks.push(check("capa", "Foto de capa", "ok", 4, 4, "Foto de capa definida (confirmado no Google).", "Defina uma foto de capa de alta qualidade."));
+    } else if (place.hasCover === false) {
+      checks.push(check("capa", "Foto de capa", "fail", 0, 4, "Sem foto de capa (confirmado no Google).", "Defina uma foto de capa de alta qualidade."));
+    } else {
+      checks.push(check("capa", "Foto de capa", photos >= 1 ? "ok" : "warn", photos >= 1 ? 4 : 0, 4,
+        photos >= 1 ? "Perfil tem fotos (capa não confirmada — análise externa)." : "Capa não confirmada (análise externa).",
+        "Defina uma foto de capa de alta qualidade."));
+    }
     checks.push(check("logo", "Logo", place.hasLogo ? "ok" : "warn", place.hasLogo ? 3 : 0, 3,
-      place.hasLogo ? "Logo definido." : "Logo não identificado.", "Adicione o logo da marca ao perfil."));
+      place.hasLogo
+        ? (real ? "Logo definido (confirmado no Google)." : "Logo definido.")
+        : (real ? "Logo não definido (confirmado no Google)." : "Logo não identificado (análise externa)."),
+      "Adicione o logo da marca ao perfil."));
     checks.push(check("fvar", "Variedade de fotos", photos >= 8 ? "ok" : photos >= 3 ? "warn" : "fail", photos >= 8 ? 5 : photos >= 3 ? 3 : 0, 5,
       `${photos} foto(s).`, "Suba fotos de fachada, interior, produtos e equipe."));
 
