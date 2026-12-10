@@ -218,7 +218,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
   if (v2) {
     const list = fullMode ? fullResults : candidates;
     const pl = report?.place;
-    const fracos = report ? report.checks.filter((c) => c.status !== "ok").length : 0;
+    const fracos = report ? report.checks.filter((c) => c.status !== "ok" && !c.unknown).length : 0;
     const motivo = pl ? [
       report!.score >= 75 ? "perfil bom" : report!.score >= 50 ? "perfil razoável" : "perfil fraco",
       pl.website ? null : "sem site",
@@ -573,9 +573,9 @@ function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset:
               <div className="g">
                 <h3>Pontuação Detalhada</h3>
                 {[
-                  { n: report.checks.filter((c) => c.status === "fail").length, label: "Fraco", sub: "Métricas que precisam de atenção", c: "#dc2626" },
-                  { n: report.checks.filter((c) => c.status === "warn").length, label: "Razoável", sub: "Métricas com potencial de melhoria", c: "#d97706" },
-                  { n: report.checks.filter((c) => c.status === "ok").length, label: "Bom", sub: "Métricas em excelente estado", c: "#059669" },
+                  { n: report.checks.filter((c) => c.status === "fail" && !c.unknown).length, label: "Fraco", sub: "Métricas que precisam de atenção", c: "#dc2626" },
+                  { n: report.checks.filter((c) => c.status === "warn" && !c.unknown).length, label: "Razoável", sub: "Métricas com potencial de melhoria", c: "#d97706" },
+                  { n: report.checks.filter((c) => c.status === "ok" && !c.unknown).length, label: "Bom", sub: "Métricas em excelente estado", c: "#059669" },
                 ].map((r, i) => (
                   <div key={r.label} className="s" style={{ display: "grid", gridTemplateColumns: "38px 1fr", gap: 10, alignItems: "center", marginTop: i === 0 ? 10 : 8 }}>
                     <b style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 99, background: r.c, color: "#fff", fontSize: 15 }}>{r.n}</b>
@@ -656,9 +656,9 @@ function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset:
           <p className="mb-4 text-center font-display text-lg font-bold">Pontuação Detalhada</p>
           <ul className="space-y-3">
             {[
-              { n: report.checks.filter((c) => c.status === "fail").length, label: "Fraco", sub: "Métricas que precisam de atenção", c: "#dc2626" },
-              { n: report.checks.filter((c) => c.status === "warn").length, label: "Razoável", sub: "Métricas com potencial de melhoria", c: "#d97706" },
-              { n: report.checks.filter((c) => c.status === "ok").length, label: "Bom", sub: "Métricas em excelente estado", c: "#059669" },
+              { n: report.checks.filter((c) => c.status === "fail" && !c.unknown).length, label: "Fraco", sub: "Métricas que precisam de atenção", c: "#dc2626" },
+              { n: report.checks.filter((c) => c.status === "warn" && !c.unknown).length, label: "Razoável", sub: "Métricas com potencial de melhoria", c: "#d97706" },
+              { n: report.checks.filter((c) => c.status === "ok" && !c.unknown).length, label: "Bom", sub: "Métricas em excelente estado", c: "#059669" },
             ].map((r) => (
               <li key={r.label} className="flex items-center gap-3 rounded-2xl border border-border/70 p-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold text-white shadow" style={{ background: r.c }}>{r.n}</span>
@@ -1096,9 +1096,10 @@ function Thermometer({ status }: { status: "ok" | "warn" | "fail" }) {
 }
 
 function CheckRow({ c }: { c: CheckResult }) {
-  const icon = c.status === "ok" ? "✓" : c.status === "warn" ? "!" : "✕";
-  const cls =
-    c.status === "ok" ? "bg-brand-2 text-white" : c.status === "warn" ? "bg-accent text-black" : "bg-red-400 text-white";
+  const icon = c.unknown ? "?" : c.status === "ok" ? "✓" : c.status === "warn" ? "!" : "✕";
+  const cls = c.unknown
+    ? "bg-neutral-300 text-neutral-700"
+    : c.status === "ok" ? "bg-brand-2 text-white" : c.status === "warn" ? "bg-accent text-black" : "bg-red-400 text-white";
   return (
     <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-2 p-3">
       <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${cls}`}>
@@ -1107,11 +1108,13 @@ function CheckRow({ c }: { c: CheckResult }) {
       <div className="flex-1">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">{c.label}</span>
-          <span className="text-xs text-muted">{c.points}/{c.maxPoints}</span>
+          {c.unknown
+            ? <span className="text-[10px] uppercase tracking-wide text-muted">não confirmado</span>
+            : <span className="text-xs text-muted">{c.points}/{c.maxPoints}</span>}
         </div>
         <p className="text-xs text-muted">{c.detail}</p>
-        <Thermometer status={c.status} />
-        {c.status !== "ok" && <p className="mt-1.5 text-xs text-brand">{c.tip}</p>}
+        {!c.unknown && <Thermometer status={c.status} />}
+        {!c.unknown && c.status !== "ok" && <p className="mt-1.5 text-xs text-brand">{c.tip}</p>}
       </div>
     </div>
   );
@@ -1215,26 +1218,30 @@ function PlaceCardV2({ place, score, label, chip }: { place: PlaceData; score: n
 
 function CheckRowV2({ c }: { c: CheckResult }) {
   const pos = c.status === "fail" ? 16 : c.status === "warn" ? 50 : 84;
-  const dot = c.status === "ok" ? "dot" : c.status === "warn" ? "dot w" : "dot b";
+  const dot = c.unknown ? "dot u" : c.status === "ok" ? "dot" : c.status === "warn" ? "dot w" : "dot b";
   return (
     <div className="s" style={{ display: "grid", gridTemplateColumns: "20px 1fr", gap: 10, marginTop: 8, padding: "10px 12px" }}>
-      <span className={dot}>{c.status === "ok" ? "✓" : c.status === "warn" ? "!" : "×"}</span>
+      <span className={dot} style={c.unknown ? { background: "var(--line)", color: "var(--mut)" } : undefined}>{c.unknown ? "?" : c.status === "ok" ? "✓" : c.status === "warn" ? "!" : "×"}</span>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
           <b style={{ fontSize: 13 }}>{c.label}</b>
-          <span>{c.points}/{c.maxPoints}</span>
+          {c.unknown
+            ? <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.4, color: "var(--mut)" }}>não confirmado</span>
+            : <span>{c.points}/{c.maxPoints}</span>}
         </div>
         <span style={{ fontSize: 11.5 }}>{c.detail}</span>
-        <div style={{ position: "relative", maxWidth: 260, marginTop: 12 }}>
-          <i style={{ position: "absolute", top: -10, left: `${pos}%`, transform: "translateX(-50%)", fontSize: 9, fontStyle: "normal", color: "var(--ink)" }}>▼</i>
-          <div style={{ display: "flex", height: 8, borderRadius: 9, overflow: "hidden" }}>
-            <i style={{ width: "40%", background: "#dc2626" }} /><i style={{ width: "30%", background: "#f59e0b" }} /><i style={{ width: "30%", background: "#059669" }} />
+        {!c.unknown && (
+          <div style={{ position: "relative", maxWidth: 260, marginTop: 12 }}>
+            <i style={{ position: "absolute", top: -10, left: `${pos}%`, transform: "translateX(-50%)", fontSize: 9, fontStyle: "normal", color: "var(--ink)" }}>▼</i>
+            <div style={{ display: "flex", height: 8, borderRadius: 9, overflow: "hidden" }}>
+              <i style={{ width: "40%", background: "#dc2626" }} /><i style={{ width: "30%", background: "#f59e0b" }} /><i style={{ width: "30%", background: "#059669" }} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 2 }}>
+              <span style={{ fontSize: 9 }}>Fraco</span><span style={{ fontSize: 9 }}>Razoável</span><span style={{ fontSize: 9 }}>Bom</span>
+            </div>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 2 }}>
-            <span style={{ fontSize: 9 }}>Fraco</span><span style={{ fontSize: 9 }}>Razoável</span><span style={{ fontSize: 9 }}>Bom</span>
-          </div>
-        </div>
-        {c.status !== "ok" && <div style={{ fontSize: 11.5, color: "var(--acc)", marginTop: 6 }}>{c.tip}</div>}
+        )}
+        {!c.unknown && c.status !== "ok" && <div style={{ fontSize: 11.5, color: "var(--acc)", marginTop: 6 }}>{c.tip}</div>}
       </div>
     </div>
   );

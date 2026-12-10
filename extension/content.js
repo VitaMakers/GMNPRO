@@ -1,4 +1,4 @@
-/* GMN Profile — content script v4: lê a ficha aberta e, no Maps, abre as abas de Avaliações/Sobre para captar mais dados. */
+/* GMN Profile — content script v5: lê a ficha aberta e, no Maps, abre as abas de Avaliações, Mídia, Postagens, Perguntas e Sobre, rola cada uma e envia os blocos separados para captar os dados finos. */
 (function () {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const isMaps = /\/maps\//.test(location.pathname) || location.hostname.includes("maps.google");
@@ -35,11 +35,14 @@
     const siteA = Array.from(root.querySelectorAll('a[href^="http"]')).map((a) => a.href).find((h) => !/google\.|gstatic|schema\.org|youtube\.com\/@/.test(h));
     const category = document.querySelector('[data-attrid="subtitle"] span, button[jsaction*="category"]')?.innerText?.trim();
 
-    // No Maps: abre abas de Avaliações, Mídia e Postagens para captar os dados finos.
-    let reviewsText = "", mediaText = "", postsText = "";
+    // No Maps: abre as abas (Avaliações, Mídia, Postagens, Perguntas, Sobre)
+    // para captar os dados finos. Cada bloco vai separado ao servidor; quando o
+    // bloco vem vazio, o servidor marca o item como "não confirmado" em vez de
+    // chutar presença/ausência.
+    let reviewsText = "", mediaText = "", postsText = "", qaText = "", aboutText = "";
     if (isMaps && name) {
       try {
-        if (await clickTab(["avaliaç", "reviews"])) { await scrollFeed(); reviewsText = mainText().slice(0, 120000); }
+        if (await clickTab(["avaliaç", "reviews", "resenha"])) { await scrollFeed(); reviewsText = mainText().slice(0, 120000); }
       } catch (e) {}
       try {
         if (await clickTab(["fotos", "mídia", "midia", "photos"])) { await scrollFeed(); mediaText = mainText().slice(0, 60000); }
@@ -47,10 +50,16 @@
       try {
         if (await clickTab(["atualizações", "novidades", "postagens", "updates", "posts"])) { await scrollFeed(); postsText = mainText().slice(0, 40000); }
       } catch (e) {}
-      try { await clickTab(["visão geral", "overview", "sobre"]); } catch (e) {}
+      try {
+        // Q&A no Maps costuma ser um botão "Ver todas as perguntas (N)", não uma aba.
+        if (await clickTab(["perguntas", "questions", "perguntas e respostas"])) { await scrollFeed(); qaText = mainText().slice(0, 40000); }
+      } catch (e) {}
+      try {
+        if (await clickTab(["visão geral", "overview", "sobre", "about"])) { await scrollFeed(); aboutText = mainText().slice(0, 40000); }
+      } catch (e) {}
     }
 
-    return { name, text, reviewsText, mediaText, postsText, photos, website: siteA, category, title: document.title, mapsUri: location.href.split("?")[0], isMaps };
+    return { name, text, reviewsText, mediaText, postsText, qaText, aboutText, photos, website: siteA, category, title: document.title, mapsUri: location.href.split("?")[0], isMaps };
   }
 
   function setBtn(b, t, busy) { b.textContent = t; b.style.opacity = busy ? "0.7" : "1"; b.disabled = !!busy; }

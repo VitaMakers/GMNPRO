@@ -15,6 +15,10 @@ export interface CheckResult {
   maxPoints: number;
   detail: string;
   tip: string;
+  // Item que a análise externa NÃO consegue confirmar (ex.: capa, verificação,
+  // categorias secundárias quando a ficha pública não mostra). É exibido como
+  // "não confirmado" e NÃO entra na nota (nem soma nem penaliza).
+  unknown?: boolean;
 }
 
 /** Dados normalizados que a auditoria consome (vindos da Places API). */
@@ -48,6 +52,14 @@ export interface PlaceData {
   videoCount?: number;
   verified?: boolean;
   hasLogo?: boolean;
+  // Sinais de confiança da extensão: quais seções foram realmente lidas e se o
+  // aviso de "reivindicar" apareceu. Guiam o que marcamos como "não confirmado".
+  claimPromptSeen?: boolean;
+  reviewsKnown?: boolean;
+  mediaKnown?: boolean;
+  postsKnown?: boolean;
+  qaKnown?: boolean;
+  aboutKnown?: boolean;
   // Quando a empresa é um cliente CONECTADO, enriquecemos com dados REAIS do
   // Google Business Profile (a Places API não diz qual foto é capa/logo).
   // undefined = fonte não sabe (não cravar "sem capa"); true/false = certeza.
@@ -84,26 +96,31 @@ function check(
   maxPoints: number,
   detail: string,
   tip: string,
+  unknown = false,
 ): CheckResult {
-  return { key, label, status, points, maxPoints, detail, tip };
+  return { key, label, status, points, maxPoints, detail, tip, unknown };
+}
+
+/** Item "não confirmado": a análise externa não consegue verificar. Fica neutro
+ *  (status de aviso) e é EXCLUÍDO da nota — nem soma nem penaliza. */
+function unknownCheck(key: string, label: string, detail: string, tip: string): CheckResult {
+  return check(key, label, "warn", 0, 0, detail, tip, true);
 }
 
 export function auditPlace(place: PlaceData): AuditReport {
   const checks: CheckResult[] = [];
 
   // Operacional
-  const operational = place.businessStatus === "OPERATIONAL" || !place.businessStatus;
-  checks.push(
-    check(
-      "status",
-      "Status do perfil",
-      operational ? "ok" : "fail",
-      operational ? 5 : 0,
-      5,
-      operational ? "Perfil ativo e operacional." : "Perfil marcado como fechado.",
-      "Mantenha o perfil marcado como aberto e com os horários corretos.",
-    ),
-  );
+  if (place.businessStatus === "OPERATIONAL") {
+    checks.push(check("status", "Status do perfil", "ok", 5, 5, "Perfil ativo e operacional.",
+      "Mantenha o perfil marcado como aberto e com os horários corretos."));
+  } else if (place.businessStatus) {
+    checks.push(check("status", "Status do perfil", "fail", 0, 5, "Perfil marcado como fechado.",
+      "Mantenha o perfil marcado como aberto e com os horários corretos."));
+  } else {
+    checks.push(unknownCheck("status", "Status do perfil", "Status não confirmado pela análise externa.",
+      "Mantenha o perfil marcado como aberto e com os horários corretos."));
+  }
 
   // Categoria
   const hasType = !!(place.primaryType || (place.types && place.types.length));
@@ -161,19 +178,22 @@ export function auditPlace(place: PlaceData): AuditReport {
     ),
   );
 
-  // Descrição
+  // Descrição. A Places API não expõe a descrição que o dono escreveu (só um
+  // resumo editorial raro); por isso, sem descrição e sem o "Sobre" lido pela
+  // extensão, marcamos "não confirmado" em vez de cravar "ausente".
   const hasDesc = !!(place.description && place.description.trim().length > 20);
-  checks.push(
-    check(
-      "description",
-      "Descrição da empresa",
-      hasDesc ? "ok" : "warn",
-      hasDesc ? 8 : 0,
-      8,
-      hasDesc ? "Descrição preenchida." : "Descrição curta ou ausente.",
-      "Escreva uma descrição com as palavras-chave que os clientes buscam.",
-    ),
-  );
+  const descReadable = place.source === "extension" && place.aboutKnown === true;
+  if (hasDesc) {
+    checks.push(check("description", "Descrição da empresa", "ok", 8, 8, "Descrição preenchida.",
+      "Escreva uma descrição com as palavras-chave que os clientes buscam."));
+  } else if (descReadable) {
+    checks.push(check("description", "Descrição da empresa", "warn", 0, 8, "Descrição curta ou ausente.",
+      "Escreva uma descrição com as palavras-chave que os clientes buscam."));
+  } else {
+    checks.push(unknownCheck("description", "Descrição da empresa",
+      "Descrição não confirmada pela análise externa (conecte o perfil para confirmar).",
+      "Escreva uma descrição com as palavras-chave que os clientes buscam."));
+  }
 
   // Nota média
   const rating = place.rating ?? 0;
@@ -238,63 +258,124 @@ export function auditPlace(place: PlaceData): AuditReport {
     checks.push(check("nome", "Nome do negócio", nameOk ? "ok" : "fail", nameOk ? 4 : 0, 4,
       nameOk ? place.name : "Nome não identificado.", "O nome deve ser o real da fachada, sem palavras-chave extras."));
 
+    // Categorias secundárias: a ficha pública quase nunca mostra. Só confirmamos
+    // PRESENÇA; ausência vira "não confirmado" (não cravamos "sem categorias").
     const sec = place.secondaryCount ?? 0;
-    checks.push(check("cat2", "Categorias secundárias", sec >= 1 ? "ok" : "warn", sec >= 1 ? 5 : 0, 5,
-      sec > 0 ? `${sec} categoria(s) secundária(s).` : "Sem categorias secundárias.",
-      "Adicione todas as categorias que descrevem seus serviços."));
+    if (sec >= 1) {
+      checks.push(check("cat2", "Categorias secundárias", "ok", 5, 5, `${sec} categoria(s) secundária(s).`,
+        "Adicione todas as categorias que descrevem seus serviços."));
+    } else {
+      checks.push(unknownCheck("cat2", "Categorias secundárias",
+        "Não aparecem na ficha pública — não confirmado pela análise externa.",
+        "Adicione todas as categorias que descrevem seus serviços."));
+    }
 
-    checks.push(check("hesp", "Horário especial (feriados)", place.hasSpecialHours ? "ok" : "warn", place.hasSpecialHours ? 3 : 0, 3,
-      place.hasSpecialHours ? "Horário especial configurado." : "Sem horário especial/feriados.",
-      "Configure horários de feriados para não frustrar o cliente."));
+    if (place.hasSpecialHours) {
+      checks.push(check("hesp", "Horário especial (feriados)", "ok", 3, 3, "Horário especial configurado.",
+        "Configure horários de feriados para não frustrar o cliente."));
+    } else {
+      checks.push(unknownCheck("hesp", "Horário especial (feriados)",
+        "Não confirmado pela análise externa.",
+        "Configure horários de feriados para não frustrar o cliente."));
+    }
 
     const attrs = place.attributesCount ?? 0;
-    checks.push(check("attrs", "Atributos / opções de serviço", attrs >= 3 ? "ok" : attrs >= 1 ? "warn" : "fail", attrs >= 3 ? 5 : attrs >= 1 ? 2 : 0, 5,
-      attrs > 0 ? `${attrs} atributo(s).` : "Poucos atributos.",
-      "Preencha atributos (wi-fi, acessibilidade, formas de pagamento, etc.)."));
+    if (attrs >= 1) {
+      checks.push(check("attrs", "Atributos / opções de serviço", attrs >= 3 ? "ok" : "warn", attrs >= 3 ? 5 : 2, 5,
+        `${attrs} atributo(s).`, "Preencha atributos (wi-fi, acessibilidade, formas de pagamento, etc.)."));
+    } else {
+      checks.push(unknownCheck("attrs", "Atributos / opções de serviço",
+        "Não confirmado pela análise externa.",
+        "Preencha atributos (wi-fi, acessibilidade, formas de pagamento, etc.)."));
+    }
 
-    checks.push(check("verif", "Perfil verificado", place.verified ? "ok" : "fail", place.verified ? 6 : 0, 6,
-      place.verified ? "Perfil verificado." : "Perfil aparenta não verificado.",
-      "Verifique o perfil pelo painel do Google para liberar todos os recursos."));
+    // Verificado: a ficha pública não tem selo de "verificado". O único sinal é o
+    // aviso "Reivindicar" (= NÃO verificado). Sem ele, não dá para confirmar.
+    if (place.verified === false) {
+      checks.push(check("verif", "Perfil verificado", "fail", 0, 6,
+        "Aviso de 'reivindicar' visível: perfil não reivindicado.",
+        "Verifique o perfil pelo painel do Google para liberar todos os recursos."));
+    } else if (place.verified === true) {
+      checks.push(check("verif", "Perfil verificado", "ok", 6, 6, "Perfil verificado.",
+        "Verifique o perfil pelo painel do Google para liberar todos os recursos."));
+    } else {
+      checks.push(unknownCheck("verif", "Perfil verificado",
+        "Não confirmado pela análise externa (conecte o perfil para confirmar).",
+        "Verifique o perfil pelo painel do Google para liberar todos os recursos."));
+    }
 
     const photos = place.photoCount ?? 0;
     const real = place.realData === true;
-    // Capa: só a API do Business Profile (cliente conectado) sabe qual foto é a
-    // capa. Com dados reais, cravamos com certeza; na análise externa (Places)
-    // NÃO afirmamos "sem capa" — só sinalizamos que não dá para confirmar.
+    // Capa/logo: só a API do Business Profile (cliente conectado) sabe qual foto é
+    // capa/logo. Com dados reais, cravamos; senão, "não confirmado".
     if (place.hasCover === true) {
       checks.push(check("capa", "Foto de capa", "ok", 4, 4, "Foto de capa definida (confirmado no Google).", "Defina uma foto de capa de alta qualidade."));
     } else if (place.hasCover === false) {
       checks.push(check("capa", "Foto de capa", "fail", 0, 4, "Sem foto de capa (confirmado no Google).", "Defina uma foto de capa de alta qualidade."));
     } else {
-      checks.push(check("capa", "Foto de capa", photos >= 1 ? "ok" : "warn", photos >= 1 ? 4 : 0, 4,
-        photos >= 1 ? "Perfil tem fotos (capa não confirmada — análise externa)." : "Capa não confirmada (análise externa).",
+      checks.push(unknownCheck("capa", "Foto de capa",
+        "Qual foto é a capa não aparece na análise externa — não confirmado.",
         "Defina uma foto de capa de alta qualidade."));
     }
-    checks.push(check("logo", "Logo", place.hasLogo ? "ok" : "warn", place.hasLogo ? 3 : 0, 3,
-      place.hasLogo
-        ? (real ? "Logo definido (confirmado no Google)." : "Logo definido.")
-        : (real ? "Logo não definido (confirmado no Google)." : "Logo não identificado (análise externa)."),
-      "Adicione o logo da marca ao perfil."));
+    if (place.hasLogo === true) {
+      checks.push(check("logo", "Logo", "ok", 3, 3, real ? "Logo definido (confirmado no Google)." : "Logo definido.",
+        "Adicione o logo da marca ao perfil."));
+    } else if (real) {
+      checks.push(check("logo", "Logo", "fail", 0, 3, "Logo não definido (confirmado no Google).",
+        "Adicione o logo da marca ao perfil."));
+    } else {
+      checks.push(unknownCheck("logo", "Logo", "Não confirmado pela análise externa.",
+        "Adicione o logo da marca ao perfil."));
+    }
     checks.push(check("fvar", "Variedade de fotos", photos >= 8 ? "ok" : photos >= 3 ? "warn" : "fail", photos >= 8 ? 5 : photos >= 3 ? 3 : 0, 5,
       `${photos} foto(s).`, "Suba fotos de fachada, interior, produtos e equipe."));
 
+    // Vídeos / 360°: confiáveis só se a aba de Mídia foi lida.
     const videos = place.videoCount ?? 0;
-    checks.push(check("vids", "Vídeos", videos >= 1 ? "ok" : "warn", videos >= 1 ? 3 : 0, 3,
-      videos > 0 ? `${videos} vídeo(s).` : "Sem vídeos.", "Adicione vídeos curtos para diferenciar o perfil."));
+    if (videos >= 1) {
+      checks.push(check("vids", "Vídeos", "ok", 3, 3, `${videos} vídeo(s).`, "Adicione vídeos curtos para diferenciar o perfil."));
+    } else if (place.mediaKnown) {
+      checks.push(check("vids", "Vídeos", "warn", 0, 3, "Sem vídeos.", "Adicione vídeos curtos para diferenciar o perfil."));
+    } else {
+      checks.push(unknownCheck("vids", "Vídeos", "Não confirmado pela análise externa.", "Adicione vídeos curtos para diferenciar o perfil."));
+    }
 
     const posts = place.postsCount ?? 0;
-    checks.push(check("posts", "Postagens recentes", posts >= 1 ? "ok" : "warn", posts >= 1 ? 6 : 0, 6,
-      posts > 0 ? `${posts} postagem(ns)${place.lastPost ? ` · última ${place.lastPost}` : ""}.` : "Sem postagens recentes.",
-      "Poste novidades/ofertas toda semana para manter o perfil ativo."));
-    checks.push(check("fotos360", "Fotos 360°", place.photos360 ? "ok" : "warn", place.photos360 ? 2 : 0, 2,
-      place.photos360 ? "Tem foto(s) 360°." : "Sem fotos 360°.",
-      "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
+    if (posts >= 1) {
+      checks.push(check("posts", "Postagens recentes", "ok", 6, 6,
+        `${posts} postagem(ns)${place.lastPost ? ` · última ${place.lastPost}` : ""}.`,
+        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+    } else if (place.postsKnown) {
+      checks.push(check("posts", "Postagens recentes", "warn", 0, 6, "Sem postagens recentes.",
+        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+    } else {
+      checks.push(unknownCheck("posts", "Postagens recentes", "Não confirmado pela análise externa.",
+        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+    }
 
+    if (place.photos360 === true) {
+      checks.push(check("fotos360", "Fotos 360°", "ok", 2, 2, "Tem foto(s) 360°.",
+        "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
+    } else if (place.mediaKnown) {
+      checks.push(check("fotos360", "Fotos 360°", "warn", 0, 2, "Sem fotos 360°.",
+        "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
+    } else {
+      checks.push(unknownCheck("fotos360", "Fotos 360°", "Não confirmado pela análise externa.",
+        "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
+    }
+
+    // Q&A: confiável só se a aba de Perguntas foi aberta.
     const qa = place.qaCount ?? 0;
-    const qaOk = qa > 0 && (place.qaAnswered ?? 0) > 0;
-    checks.push(check("qa", "Perguntas e respostas", qaOk ? "ok" : "warn", qaOk ? 4 : 0, 4,
-      qa > 0 ? `${place.qaAnswered ?? 0}/${qa} respondidas.` : "Sem perguntas e respostas.",
-      "Crie e responda perguntas frequentes no perfil."));
+    if (place.qaKnown) {
+      const ans = place.qaAnswered ?? 0;
+      const qaOk = qa > 0 && ans > 0;
+      checks.push(check("qa", "Perguntas e respostas", qaOk ? "ok" : "warn", qaOk ? 4 : 0, 4,
+        qa > 0 ? `${ans}/${qa} respondidas.` : "Sem perguntas e respostas.",
+        "Crie e responda perguntas frequentes no perfil."));
+    } else {
+      checks.push(unknownCheck("qa", "Perguntas e respostas", "Não confirmado pela análise externa.",
+        "Crie e responda perguntas frequentes no perfil."));
+    }
 
     if (place.reviewsSampled && place.reviewsSampled > 0) {
       const rep = place.reviewReplies ?? 0;
@@ -305,13 +386,15 @@ export function auditPlace(place: PlaceData): AuditReport {
     }
   }
 
-  const maxTotal = checks.reduce((s, c) => s + c.maxPoints, 0);
-  const rawScore = checks.reduce((s, c) => s + c.points, 0);
-  const score = Math.round((rawScore / maxTotal) * 100);
+  // Itens "não confirmado" ficam FORA da nota (não somam nem penalizam).
+  const scored = checks.filter((c) => !c.unknown);
+  const maxTotal = scored.reduce((s, c) => s + c.maxPoints, 0);
+  const rawScore = scored.reduce((s, c) => s + c.points, 0);
+  const score = maxTotal ? Math.round((rawScore / maxTotal) * 100) : 0;
 
-  const strengths = checks.filter((c) => c.status === "ok").map((c) => c.label);
+  const strengths = checks.filter((c) => c.status === "ok" && !c.unknown).map((c) => c.label);
   const priorities = checks
-    .filter((c) => c.status !== "ok")
+    .filter((c) => c.status !== "ok" && !c.unknown)
     .sort((a, b) => (b.maxPoints - b.points) - (a.maxPoints - a.points))
     .map((c) => c.tip);
 
