@@ -6,6 +6,7 @@ import { useActiveProfile, initActiveProfile, setActiveProfile } from "@/lib/pro
 import { GRID_SIZES, gridCredits, buildGrid } from "@/lib/geogrid";
 import { rankingMetrics, RANKING_GLOSSARY, competitorTable, overallPosition } from "@/lib/rankingMetrics";
 import { rankColor } from "@/components/GridMap";
+import RequestAccessButton from "@/components/RequestAccessButton";
 import { ProfileChip } from "@/components/v2/ShellV2";
 import { PageHead, Seg } from "@/components/v2/ui";
 import "@/components/v2/agency.css";
@@ -305,12 +306,15 @@ export default function RankingTool({
 
               {otherMode && (
                 other ? (
-                  <div className="s" style={{ marginTop: 10, display: "flex", gap: 10, alignItems: "center", outline: "2px solid var(--acc2)" }}>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <b className="ell" style={{ fontSize: 13 }}>{other.title}</b>
-                      {other.address && <span className="ell" style={{ display: "block" }}>{other.address}</span>}
+                  <div className="s" style={{ marginTop: 10, outline: "2px solid var(--acc2)" }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <b className="ell" style={{ fontSize: 13 }}>{other.title}</b>
+                        {other.address && <span className="ell" style={{ display: "block" }}>{other.address}</span>}
+                      </div>
+                      <button type="button" className="btn l sm" onClick={() => { setOther(null); setOtherResults([]); }}>Trocar empresa</button>
                     </div>
-                    <button type="button" className="btn l sm" onClick={() => { setOther(null); setOtherResults([]); }}>Trocar empresa</button>
+                    <RequestAccessButton name={other.title} address={other.address} placeId={other.placeId} />
                   </div>
                 ) : (
                   <>
@@ -547,12 +551,15 @@ export default function RankingTool({
         {otherMode && (
           <div className="mt-3">
             {other ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand/30 bg-brand/5 px-3 py-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{other.title}</p>
-                  {other.address && <p className="truncate text-xs text-muted">{other.address}</p>}
+              <div className="rounded-xl border border-brand/30 bg-brand/5 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{other.title}</p>
+                    {other.address && <p className="truncate text-xs text-muted">{other.address}</p>}
+                  </div>
+                  <button type="button" onClick={() => { setOther(null); setOtherResults([]); }} className="ml-auto rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-surface-2">Trocar empresa</button>
                 </div>
-                <button type="button" onClick={() => { setOther(null); setOtherResults([]); }} className="ml-auto rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-surface-2">Trocar empresa</button>
+                <RequestAccessButton name={other.title} address={other.address} placeId={other.placeId} />
               </div>
             ) : (
               <>
