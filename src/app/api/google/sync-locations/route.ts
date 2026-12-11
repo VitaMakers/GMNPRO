@@ -3,6 +3,7 @@ import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import { createClient } from "@/lib/supabase/server";
 import { getValidAccessToken } from "@/lib/google/token";
 import { listAccounts, listLocations } from "@/lib/google/business";
+import { getLocationGeo } from "@/lib/google/audit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -31,10 +32,18 @@ export async function POST() {
               .filter(Boolean)
               .join(" - ")
           : null;
-        await supabase.from("gmb_locations").upsert(
-          { user_id: user.id, location_name: fullName, title: loc.title ?? null, address },
-          { onConflict: "user_id,location_name" },
-        );
+        // Pré-aquece a coordenada pela API do dono (grátis) para a prévia do
+        // mapa já ficar pronta. Se não vier latlng, omite (não apaga cache
+        // existente) — a prévia resolve pela fonte pública na 1ª abertura.
+        const row: {
+          user_id: string; location_name: string; title: string | null; address: string | null;
+          lat?: number; lng?: number;
+        } = { user_id: user.id, location_name: fullName, title: loc.title ?? null, address };
+        try {
+          const g = await getLocationGeo(accessToken, fullName);
+          if (g.lat != null && g.lng != null) { row.lat = g.lat; row.lng = g.lng; }
+        } catch { /* sem coordenada agora; a prévia resolve depois */ }
+        await supabase.from("gmb_locations").upsert(row, { onConflict: "user_id,location_name" });
         count++;
       }
     }
