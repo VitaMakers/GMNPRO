@@ -55,6 +55,36 @@ async function placeGeo(placeId: string, paid = true): Promise<{ lat: number | n
   return { lat: null, lng: null, placeId, title: "" };
 }
 
+/**
+ * Coordenada de um PERFIL PRÓPRIO. Primeiro a API do dono (grátis). Essa API às
+ * vezes não devolve `latlng` mesmo quando a empresa tem pin público no Google —
+ * nesse caso, usamos o placeId do perfil para pegar a coordenada pública
+ * (plano B), para que o mapa sempre apareça quando existe pin. O resultado é
+ * cacheado em gmb_locations pelo chamador, então o plano B roda no máximo 1x
+ * por perfil.
+ */
+async function ownGeo(
+  token: string,
+  location: string,
+  paid: boolean,
+): Promise<{ lat: number | null; lng: number | null; placeId: string | null; title: string }> {
+  let placeId: string | null = null;
+  let title = "";
+  try {
+    const g = await getLocationGeo(token, location);
+    title = g.title ?? "";
+    placeId = g.placeId;
+    if (g.lat != null && g.lng != null) return { lat: g.lat, lng: g.lng, placeId, title };
+  } catch {
+    /* sem conexão/latlng agora: tenta o plano B pelo placeId, se houver */
+  }
+  if (placeId) {
+    const p = await placeGeo(placeId, paid);
+    if (p.lat != null && p.lng != null) return { lat: p.lat, lng: p.lng, placeId, title: title || p.title };
+  }
+  return { lat: null, lng: null, placeId, title };
+}
+
 /** Roda o geo-grid e salva em ranking_runs. NÃO mexe em créditos/acesso. */
 export async function executeRanking(
   supabase: SupabaseClient,
@@ -66,7 +96,7 @@ export async function executeRanking(
   if (!third && !token) throw new Error("Conexão com o Google não encontrada.");
   const geo = third
     ? await placeGeo(params.location.slice(PLACE_PREFIX.length))
-    : await getLocationGeo(token as string, params.location);
+    : await ownGeo(token as string, params.location, true);
   if (geo.lat == null || geo.lng == null) throw new Error("sem_coordenadas");
 
   if (!third) {
@@ -108,10 +138,11 @@ export async function executeRanking(
 
 /**
  * Centro (lat/lng) da empresa para a PRÉ-VISUALIZAÇÃO da grade — sem rodar o
- * geo-grid e sem gastar crédito de API. Perfil próprio: cache em gmb_locations,
- * senão a API de perfil do Google (grátis). Empresa de terceiros: coordenada da
- * última análise salva, senão Google Places (cota grátis). Nunca chama o
- * DataForSEO pago aqui.
+ * geo-grid e sem descontar créditos do cliente. Perfil próprio: cache em
+ * gmb_locations, senão a API de perfil do Google (grátis) e, se ela não trouxer
+ * a coordenada, o placeId do perfil resolve pela fonte pública (1x, depois fica
+ * em cache). Empresa de terceiros: coordenada da última análise salva, senão
+ * Google Places (cota grátis).
  */
 export async function locationCenter(
   supabase: SupabaseClient,
@@ -144,7 +175,9 @@ export async function locationCenter(
     return { lat: loc.lat as number, lng: loc.lng as number, title: "" };
   }
   if (!token) return { lat: null, lng: null, title: "" };
-  const geo = await getLocationGeo(token, location);
+  // API do dono (grátis) e, se ela não trouxer latlng, coordenada pública pelo
+  // placeId. Cacheia o resultado para a prévia ficar instantânea depois.
+  const geo = await ownGeo(token, location, true);
   if (geo.lat != null && geo.lng != null) {
     try {
       await supabase.from("gmb_locations").update({ lat: geo.lat, lng: geo.lng }).eq("user_id", userId).eq("location_name", location);
