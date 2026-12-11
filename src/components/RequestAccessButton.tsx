@@ -15,6 +15,15 @@ import { useState } from "react";
  */
 type Result = { connected: boolean; url: string | null; claimed?: boolean; matched: { title: string; address: string } | null };
 
+const cta: React.CSSProperties = {
+  display: "inline-block", background: "#059669", color: "#fff", fontWeight: 600,
+  fontSize: 12.5, borderRadius: 10, padding: "8px 14px", textDecoration: "none",
+};
+const secondary: React.CSSProperties = {
+  display: "inline-block", marginTop: 8, marginLeft: 2, fontSize: 11.5,
+  color: "#059669", textDecoration: "underline",
+};
+
 export default function RequestAccessButton({
   name,
   address,
@@ -34,6 +43,9 @@ export default function RequestAccessButton({
   const listingUrl =
     mapsUri ||
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}${placeId ? `&query_place_id=${encodeURIComponent(placeId)}` : ""}`;
+  // Onde se PEDE acesso de uma ficha com dono (a ficha do Maps não tem essa
+  // opção): o Google Meu Negócio. Sempre funciona, com ou sem link automático.
+  const gmbUrl = "https://business.google.com/";
 
   async function toggle() {
     const next = !open;
@@ -104,42 +116,32 @@ export default function RequestAccessButton({
           {!busy && res && res.connected && !res.url && (
             <>
               <p style={{ margin: "0 0 8px" }}>
-                Não encontramos um dono para reivindicar automaticamente (a ficha pode estar{" "}
-                <b>sem dono</b> ou o nome não casou exato). Você pode reivindicá-la direto no Google:
+                Não consegui o link automático dessa ficha. Faça pelo <b>Google Meu Negócio</b> — para ficha com
+                dono, é lá que fica o botão <b>“Solicitar acesso”</b> (a ficha do Maps não tem essa opção):
               </p>
-              <a
-                href={listingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: "inline-block", background: "#059669", color: "#fff", fontWeight: 600,
-                  fontSize: 12.5, borderRadius: 10, padding: "8px 14px", textDecoration: "none",
-                }}
-              >
-                Abrir a ficha no Google →
+              <a href={gmbUrl} target="_blank" rel="noopener noreferrer" style={cta}>
+                Abrir o Google Meu Negócio →
               </a>
-              <Steps />
+              <Steps name={name} />
+              <a href={listingUrl} target="_blank" rel="noopener noreferrer" style={secondary}>
+                ver a ficha no Google Maps
+              </a>
             </>
           )}
 
           {!busy && res && !res.connected && (
             <>
               <p style={{ margin: "0 0 8px" }}>
-                Para pedir o acesso <b>em 1 clique</b>, conecte o Google em <b>Agendamentos</b>. Por enquanto, faça
-                pela própria ficha no Google:
+                Para pedir o acesso <b>em 1 clique</b>, conecte o Google em <b>Agendamentos</b>. Por enquanto, peça
+                pelo <b>Google Meu Negócio</b> (é lá que fica o “Solicitar acesso” de ficha com dono):
               </p>
-              <a
-                href={listingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: "inline-block", background: "#059669", color: "#fff", fontWeight: 600,
-                  fontSize: 12.5, borderRadius: 10, padding: "8px 14px", textDecoration: "none",
-                }}
-              >
-                Abrir a ficha no Google →
+              <a href={gmbUrl} target="_blank" rel="noopener noreferrer" style={cta}>
+                Abrir o Google Meu Negócio →
               </a>
-              <Steps />
+              <Steps name={name} />
+              <a href={listingUrl} target="_blank" rel="noopener noreferrer" style={secondary}>
+                ver a ficha no Google Maps
+              </a>
             </>
           )}
         </div>
@@ -148,12 +150,12 @@ export default function RequestAccessButton({
   );
 }
 
-function Steps() {
+function Steps({ name }: { name: string }) {
   return (
     <ol style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 11.5, color: "#6b7280", lineHeight: 1.6 }}>
-      <li>Na ficha, clique em <b>“É o proprietário?” / “Reivindicar”</b>.</li>
-      <li>Se já tiver dono, clique em <b>“Solicitar acesso”</b> e preencha.</li>
-      <li>O <b>dono atual</b> recebe o pedido do Google e aprova (até 3 dias).</li>
+      <li>No Google Meu Negócio, pesquise <b>“{name}”</b>.</li>
+      <li>O Google avisa que a ficha <b>já é gerenciada por alguém</b> → clique em <b>“Solicitar acesso”</b>.</li>
+      <li>Preencha e envie. O <b>dono atual</b> recebe o pedido e aprova (até 3 dias).</li>
       <li>Aprovado, clique em <b>Sincronizar perfis</b> aqui na GMN.</li>
     </ol>
   );
