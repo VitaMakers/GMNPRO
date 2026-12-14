@@ -98,6 +98,23 @@ export default function RankingTool({
   // "perto de mim", "próximo", "em <cidade>" sozinhos indicam uma busca, não um nome de empresa.
   const looksLikeKeyword = /\b(perto de mim|pr[oó]ximo a mim|pr[oó]ximo de mim|perto daqui|aberto agora|melhor(es)? )/i.test(otherQuery);
 
+  // Sugestões em TEMPO REAL enquanto digita (igual à Pré-análise / GBP Check):
+  // lista as empresas com o endereço para a pessoa confirmar qual é.
+  useEffect(() => {
+    if (!otherMode || other) return;
+    const term = otherQuery.trim();
+    if (term.length < 3) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/places/suggest?q=${encodeURIComponent(term)}`, { signal: ctrl.signal });
+        const d = await res.json();
+        if (Array.isArray(d.results) && d.results.length) { setOtherResults(d.results); setOtherMsg(""); }
+      } catch { /* abortado ou falha de rede: o botão Buscar continua valendo */ }
+    }, 350);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [otherQuery, otherMode, other]);
+
   async function searchOther() {
     const term = otherQuery.trim();
     if (term.length < 3) return;
@@ -109,7 +126,7 @@ export default function RankingTool({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setOtherMsg(data.message ?? "Não foi possível buscar agora."); return; }
       const list = (data.results ?? []) as { placeId: string; name: string; address: string; lat?: number | null; lng?: number | null }[];
-      if (list.length === 0) setOtherMsg("Nenhuma empresa encontrada. Tente o nome com a cidade.");
+      if (list.length === 0) setOtherMsg("Nenhuma empresa encontrada com esse nome. Tente só as primeiras palavras do nome + a cidade (ex.: \"ACM Midia Cuiabá\") — o nome no Google pode ser diferente do nome fantasia.");
       setOtherResults(list);
     } catch {
       setOtherMsg("Falha de conexão. Tente de novo.");
