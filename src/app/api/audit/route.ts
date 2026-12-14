@@ -57,6 +57,73 @@ async function searchPlaces(query: string, key: string) {
   return data.places ?? [];
 }
 
+type Candidate = { placeId: string; name: string; address: string; lat: number | null; lng: number | null };
+
+/**
+ * Variações mais "soltas" do que a pessoa digitou. O nome que o cliente conhece
+ * (ex.: "ACM Midia Comunicação Visual & Painéis") muitas vezes não é o nome
+ * cadastrado no Google ("ACM midia painéis") — e a busca exata volta vazia.
+ * Tenta: sem pontuação/&, e depois encurtando pelo fim até sobrar 2 palavras.
+ */
+function looserQueries(q: string): string[] {
+  const clean = q.replace(/[&+|/\\,;:()\[\]"'’`´.-]+/g, " ").replace(/\s+/g, " ").trim();
+  const out: string[] = [];
+  const push = (v: string) => { const t = v.trim(); if (t.length >= 3 && t.toLowerCase() !== q.toLowerCase() && !out.includes(t)) out.push(t); };
+  push(clean);
+  const words = clean.split(" ");
+  for (let n = words.length - 1; n >= 2 && out.length < 5; n--) push(words.slice(0, n).join(" "));
+  return out;
+}
+
+/** Sugestões do Google (autocomplete): tolera nome parcial/diferente do cadastrado. */
+async function autocompletePlaces(input: string, key: string): Promise<Candidate[]> {
+  try {
+    const res = await fetch(`${PLACES_BASE}/places:autocomplete`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat",
+      },
+      body: JSON.stringify({ input, languageCode: "pt-BR", includedRegionCodes: ["br"], includedPrimaryTypes: ["establishment"] }),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      suggestions?: { placePrediction?: { placeId?: string; structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } } } }[];
+    };
+    return (data.suggestions ?? [])
+      .map((s) => s.placePrediction)
+      .filter((p): p is NonNullable<typeof p> => !!p?.placeId)
+      .map((p) => ({ placeId: p.placeId as string, name: p.structuredFormat?.mainText?.text ?? "", address: p.structuredFormat?.secondaryText?.text ?? "", lat: null, lng: null }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Busca de candidatos no Google que NÃO desiste no primeiro vazio: busca exata,
+ * depois sugestões, depois variações mais curtas do nome. Devolve a lista (com
+ * endereço) para a pessoa confirmar qual é a empresa.
+ */
+async function findCandidates(q: string, key: string): Promise<Candidate[]> {
+  const toCand = (p: PlacesSearchPlace): Candidate => ({ placeId: p.id, name: p.displayName?.text ?? "", address: p.formattedAddress ?? "", lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null });
+  const seen = new Set<string>();
+  const out: Candidate[] = [];
+  const add = (list: Candidate[]) => { for (const c of list) if (c.placeId && !seen.has(c.placeId)) { seen.add(c.placeId); out.push(c); } };
+
+  // A busca exata pode lançar (cota/chave): deixa subir para cair no DataForSEO.
+  add((await searchPlaces(q, key)).map(toCand));
+  if (out.length) return out;
+  add(await autocompletePlaces(q, key));
+  if (out.length) return out;
+  for (const v of looserQueries(q)) {
+    try { add((await searchPlaces(v, key)).map(toCand)); } catch { /* segue para a próxima variação */ }
+    if (!out.length) add(await autocompletePlaces(v, key));
+    if (out.length) break;
+  }
+  return out;
+}
+
 async function placeDetails(id: string, key: string) {
   const fields = [
     "displayName",
@@ -216,10 +283,10 @@ export async function GET(request: Request) {
     if (q && !placeId) {
       if (key) {
         try {
-          const places = await searchPlaces(q, key);
-          return NextResponse.json({
-            results: places.map((p) => ({ placeId: p.id, name: p.displayName?.text ?? "", address: p.formattedAddress ?? "", lat: p.location?.latitude ?? null, lng: p.location?.longitude ?? null })),
-          });
+          const cands = await findCandidates(q, key);
+          // Achou no Google, ou não há alternativa: responde. Vazio com
+          // DataForSEO configurado: tenta lá antes de dizer "não encontrada".
+          if (cands.length || !dataForSeoConfigured()) return NextResponse.json({ results: cands });
         } catch (e) {
           if (!dataForSeoConfigured()) throw e;
           console.error("[pre-analise] busca no Google Places falhou; usando DataForSEO:", e instanceof Error ? e.message : e);
@@ -238,7 +305,14 @@ export async function GET(request: Request) {
           if (hit) { at = hit; break; }
         }
       }
-      const found = await mapsProspects(q, 20, at);
+      let found = await mapsProspects(q, 20, at).catch((e) => { if (!key) throw e; return []; });
+      // Nome digitado diferente do cadastrado: tenta as variações mais curtas.
+      if (!found.length) {
+        for (const v of looserQueries(q).slice(0, 2)) {
+          found = await mapsProspects(v, 20, at).catch(() => []);
+          if (found.length) break;
+        }
+      }
       return NextResponse.json({
         results: found.filter((f) => f.placeId).map((f) => ({ placeId: f.placeId as string, name: f.name, address: f.address ?? "", lat: f.lat, lng: f.lng })),
       });
