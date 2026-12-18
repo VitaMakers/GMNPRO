@@ -37,12 +37,17 @@ function Check() {
 export default function AssinarPlans({
   trial = false,
   currentTier = "essencial",
+  needsPlan = false,
   initialPhone = "",
   v2 = false,
   v2Info,
 }: {
   trial?: boolean;
   currentTier?: string;
+  /** true quando a pessoa ainda não escolheu um plano. Nesse caso NENHUM plano
+   *  é "o atual" — todos ficam clicáveis ("Usar no teste"), inclusive o
+   *  Essencial (que é o tier padrão e, sem isto, apareceria como já ativo). */
+  needsPlan?: boolean;
   initialPhone?: string;
   v2?: boolean;
   v2Info?: AssinarV2Info;
@@ -120,7 +125,7 @@ export default function AssinarPlans({
 
   // Botão de cada plano: no teste, "Usar no teste" (sem cartão); senão, "Assinar".
   function PlanButton({ tier, primary }: { tier: Tier; primary?: boolean }) {
-    const isCurrent = currentTier === tier;
+    const isCurrent = currentTier === tier && !needsPlan;
     const base = "mt-6 w-full rounded-xl px-6 py-3 text-sm font-semibold transition disabled:opacity-60";
     const solid = "bg-brand text-white hover:opacity-90";
     const outline = "border border-brand text-brand-2 hover:bg-brand/10";
@@ -229,7 +234,7 @@ export default function AssinarPlans({
 
         <div className={`row ${plans.length === 2 ? "c2" : "c3"}`} style={{ alignItems: "stretch" }}>
           {plans.map((p) => {
-            const isCurrent = currentTier === p.tier;
+            const isCurrent = currentTier === p.tier && !needsPlan;
             return (
               <div
                 key={p.tier}

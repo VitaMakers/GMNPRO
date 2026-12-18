@@ -53,6 +53,7 @@ export default async function AssinarPage() {
           v2Info={v2Info}
           trial={access.trial || !!access.needsPlan}
           currentTier={access.tier}
+          needsPlan={!!access.needsPlan}
           initialPhone={String(user.user_metadata?.phone ?? user.user_metadata?.whatsapp ?? "")}
         />
       </ShellV2>
@@ -100,6 +101,7 @@ export default async function AssinarPage() {
         <AssinarPlans
           trial={access.trial || !!access.needsPlan}
           currentTier={access.tier}
+          needsPlan={!!access.needsPlan}
           initialPhone={String(user.user_metadata?.phone ?? user.user_metadata?.whatsapp ?? "")}
         />
         {access.allowed && <ManageSubscriptionButton />}
