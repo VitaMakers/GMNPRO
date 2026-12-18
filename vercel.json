@@ -9,8 +9,8 @@
       "schedule": "0 20 * * *"
     },
     {
-      "path": "/api/cron/review-sweep?drain=1&positives=1&loc=horse&limit=1",
-      "schedule": "*/5 * * * *"
+      "path": "/api/cron/review-sweep?drain=1&positives=1&loc=horse&limit=30",
+      "schedule": "40 18 * * *"
     },
     {
       "path": "/api/cron/audit",
