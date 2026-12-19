@@ -21,9 +21,17 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const isMaps = () => /\/maps(\/|\?|$)/.test(location.pathname + location.search) || location.hostname.includes("maps.google");
   const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
-  const txt = (el) => ((el && (el.innerText || el.textContent)) || "").trim();
-  const lab = (el) => (el && el.getAttribute && el.getAttribute("aria-label")) || "";
-  const main = () => document.querySelector('[role="main"]');
+  const txt = (el) => ((el && (el.innerText || el.textContent)) || "").replace(/[\ue000-\uf8ff]/g, "").trim();
+  const clean = (s) => (s || "").replace(/[\ue000-\uf8ff]/g, "").replace(/\s+/g, " ").trim();
+  const lab = (el) => clean((el && el.getAttribute && el.getAttribute("aria-label")) || "");
+  const isResultsTitle = (t) => /^(resultados|results)\b/i.test((t || "").trim());
+  /** Painel da FICHA da empresa (quando há uma lista de resultados aberta junto,
+   *  existe mais de um role="main": escolhemos o que tem o nome da empresa). */
+  const main = () => {
+    const all = [...document.querySelectorAll('[role="main"]')];
+    return all.find((m) => { const h = m.querySelector("h1"); return h && !isResultsTitle(h.innerText); }) || all[0] || null;
+  };
+  const placeOpen = () => { const m = main(); const h = m && m.querySelector("h1"); return !!(h && !isResultsTitle(h.innerText) && txt(h).length > 1); };
   let running = false;
 
   // ---------- Painel de progresso ----------
@@ -127,16 +135,19 @@
   }
   const hasTab = (labels) => [...document.querySelectorAll('[role="tab"]')].some((b) => labels.some((l) => norm(lab(b) || txt(b)).includes(l)));
 
+  /** Volta da subpágina (horários, fotos, perguntas) para a ficha. */
+  async function goBack() {
+    const back = [...document.querySelectorAll("button")].find((b) => /^(voltar|back)$/.test(norm(lab(b))));
+    if (back) back.click(); else history.back();
+    await waitFor(() => placeOpen() && document.querySelector('[role="tab"]'), 8000);
+    await sleep(900);
+  }
+
   // ---------- Maps: Visão geral ----------
   async function scanOverview() {
     const m = main();
     if (!m) return null;
     await openTab(["visao geral", "overview"]);
-    // Expande o quadro de horários para ler os 7 dias.
-    try {
-      const oh = m.querySelector('[data-item-id="oh"]') || [...m.querySelectorAll('button,[role="button"]')].find((b) => /horario|hours/.test(norm(lab(b))) && b.getAttribute("aria-expanded") === "false");
-      if (oh) { oh.click(); await sleep(900); }
-    } catch (e) {}
     await scrollAll(mapsPane(), { max: 12, wait: 700, stable: 2 });
     await expandMore(m, 20);
 
@@ -194,17 +205,42 @@
     const dayRe = /^(segunda|terca|quarta|quinta|sexta|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)/;
     const hours = [];
     m.querySelectorAll("table tr").forEach((tr) => {
-      const t = txt(tr).replace(/\s+/g, " ");
+      const t = (tr.cells && tr.cells.length ? [...tr.cells].map((c) => txt(c)).filter(Boolean).join(" ") : txt(tr)).replace(/\s+/g, " ");
       if (dayRe.test(norm(t)) && hours.length < 7) hours.push(t.slice(0, 120));
     });
     if (!hours.length) {
       const el = [...m.querySelectorAll("[aria-label]")].find((e) => /segunda-feira|monday/i.test(lab(e)) && /domingo|sunday/i.test(lab(e)));
       if (el) lab(el).split(/;\s*/).forEach((p) => { if (dayRe.test(norm(p)) && hours.length < 7) hours.push(p.replace(/\.\s*Ocultar.*$/i, "").trim()); });
     }
+    // Sem tabela na visão geral: o item "horários" abre uma SUBPÁGINA com os 7
+    // dias. Lê lá e volta para a ficha (senão o resto da varredura se perde).
+    if (!hours.length) {
+      try {
+        const oh = m.querySelector('[data-item-id="oh"]');
+        if (oh) {
+          oh.click();
+          // Só a PRIMEIRA tabela (horário de funcionamento); as seguintes são
+          // "happy hour", "delivery" etc. Um registro por dia.
+          const table = await waitFor(() => document.querySelector('[role="main"] table'), 6000);
+          const seenDay = new Set();
+          [...(table ? table.querySelectorAll("tr") : [])].forEach((tr) => {
+            const t = (tr.cells && tr.cells.length ? [...tr.cells].map((c) => txt(c)).filter(Boolean).join(" ") : txt(tr)).replace(/\s+/g, " ").trim();
+            const day = (norm(t).match(dayRe) || [])[1];
+            if (day && !seenDay.has(day) && hours.length < 7) { seenDay.add(day); hours.push(t.slice(0, 120)); }
+          });
+          const sub = main()?.innerText || "";
+          if (/podem ser diferentes|may differ/i.test(sub)) o.specialHours = false;
+          else if (/horario (especial|de feriado)|holiday hours|special hours/.test(norm(sub))) o.specialHours = true;
+          await goBack();
+        }
+      } catch (e) {}
+    }
     o.hours = hours;
     const ot = m.innerText || "";
-    if (/podem ser diferentes|may differ|horario pode variar/i.test(norm(ot))) o.specialHours = false;
-    else if (/horario (especial|de feriado)|holiday hours|special hours/i.test(norm(ot))) o.specialHours = true;
+    if (o.specialHours === undefined) {
+      if (/podem ser diferentes|may differ|horario pode variar/i.test(norm(ot))) o.specialHours = false;
+      else if (/horario (especial|de feriado)|holiday hours|special hours/i.test(norm(ot))) o.specialHours = true;
+    }
     o.popularTimes = /horarios de pico|popular times|movimento/.test(norm(ot));
     const price = [...m.querySelectorAll("[aria-label]")].map(lab).find((l) => /^(pre[cç]o|price)\b/i.test(l));
     if (price) o.price = price.slice(0, 60);
@@ -320,10 +356,15 @@
       if (items.length) groups.push({ h: txt(h).slice(0, 50), items: items.slice(0, 40) });
     });
     const text = m.innerText || "";
-    // Descrição do proprietário: bloco longo de texto sem marcador de atributo.
+    // Descrição ESCRITA PELO DONO: só a que vem sob o título "Do estabelecimento"
+    // / "Do proprietário". O resumo editorial do Google e avisos do Maps não contam.
     let description;
-    const blocks = [...m.querySelectorAll("div, span")].map((e) => (e.children.length === 0 ? txt(e) : "")).filter((s) => s.length >= 60 && s.length <= 800 && !/^(Possui|Não possui|Aceita|Has|No )/.test(s));
-    if (blocks.length) description = blocks.sort((a, b) => b.length - a.length)[0];
+    const head = [...m.querySelectorAll("h2, h3, [role='heading'], div, span")].find((e) => e.children.length === 0 && /^(do estabelecimento|do proprietario|from the owner|from the business)$/.test(norm(txt(e))));
+    if (head) {
+      const box = head.closest("div[role='region'], section") || head.parentElement?.parentElement || head.parentElement;
+      const cand = [...(box ? box.querySelectorAll("div, span") : [])].map((e) => (e.children.length === 0 ? txt(e) : "")).filter((t) => t.length >= 20 && t !== txt(head) && !/google maps|saiba mais/i.test(t));
+      if (cand.length) description = cand.sort((a, b) => b.length - a.length)[0].slice(0, 1000);
+    }
     return { groups, description, text: text.slice(0, 30000) };
   }
 
@@ -361,23 +402,23 @@
     res.videos = await countChip(/^videos?$/, "vídeos");
     res.has360 = res.chips.some((s) => /tour virtual|^360/i.test(norm(s))) || undefined;
     // Volta para a ficha.
-    const back = [...document.querySelectorAll("button")].find((b) => /^(voltar|back)$/.test(norm(lab(b))));
-    if (back) back.click(); else history.back();
-    await waitFor(() => main()?.querySelector("h1"), 8000);
-    await sleep(1200);
+    await goBack();
     return res;
   }
 
   // ---------- Maps: varredura completa ----------
   async function ensurePlaceOpen(hint) {
-    if (main()?.querySelector("h1")) return true;
+    await waitFor(() => placeOpen() || document.querySelector('[role="feed"] a[href*="/maps/place/"]'), 12000);
+    if (placeOpen()) return true;
     // Caiu numa lista de resultados: abre o resultado cujo nome bate com o da Busca.
     const links = await waitFor(() => { const a = [...document.querySelectorAll('a[href*="/maps/place/"]')]; return a.length ? a : null; }, 12000);
-    if (!links) return !!(await waitFor(() => main()?.querySelector("h1"), 8000));
+    if (!links) return !!(await waitFor(placeOpen, 8000));
     const h = norm(hint || "");
     const pick = links.find((a) => h && (norm(lab(a)).includes(h) || h.includes(norm(lab(a))))) || links[0];
     pick.click();
-    return !!(await waitFor(() => main()?.querySelector("h1"), 12000));
+    const ok = !!(await waitFor(placeOpen, 12000));
+    if (ok) await sleep(2000);
+    return ok;
   }
 
   async function deepMaps(hint) {
@@ -412,10 +453,13 @@
     try {
       await openTab(["visao geral", "overview"]);
       const qa = [...(main()?.querySelectorAll("button, a") || [])].find((b) => /perguntas|questions/.test(norm(lab(b) || txt(b))));
-      if (qa) { qa.click(); await sleep(2200); await scrollAll(mapsPane(), { max: 10, wait: 800 }); qaText = (main()?.innerText || "").slice(0, 30000); steps.push("qa"); const back = [...document.querySelectorAll("button")].find((b) => /^(voltar|back)$/.test(norm(lab(b)))); if (back) { back.click(); await sleep(1500); } }
+      if (qa) { qa.click(); await sleep(2200); await scrollAll(mapsPane(), { max: 10, wait: 800 }); qaText = (main()?.innerText || "").slice(0, 30000); steps.push("qa"); await goBack(); }
     } catch (e) {}
 
     deep.steps = steps;
+    // Sem login no Google, o Maps mostra uma "visualização limitada" (sem a aba
+    // de avaliações, sem total). Avisamos para a pessoa entrar na conta Google.
+    deep.limited = !hasTab(["avalia", "reviews", "resenha"]) && !(deep.overview && deep.overview.reviewCount);
     deep.ms = Date.now() - deep.startedAt;
     const o = deep.overview || {};
     const photos = [...new Set([...(main()?.querySelectorAll("img") || [])].map((im) => im.currentSrc || im.src || "").filter((u) => /googleusercontent\.com|ggpht\.com/.test(u)).map((u) => u.replace(/=w\d+-h\d+.*$/, "=w600-h400")))].slice(0, 12);
@@ -506,6 +550,8 @@
   chrome.runtime.onMessage.addListener((msg, _s, reply) => {
     if (msg?.type === "gmnpro-run") { run(document.getElementById("gmnpro-btn")); reply({ ok: true }); return; }
     if (msg?.type === "gmnpro-ping") { reply({ ok: true, maps: isMaps(), ready: !!main() }); return; }
+    // Diagnóstico: devolve só a leitura do painel da Busca (não envia nada).
+    if (msg?.type === "gmnpro-search-scan") { reply({ ok: true, data: isMaps() ? null : scanSearch() }); return; }
     if (msg?.type === "gmnpro-deep") {
       if (running) { reply({ ok: false, error: "ocupado" }); return; }
       running = true;

@@ -27,6 +27,8 @@ export interface ExtScrape {
 export interface DeepReview { r: number | null; d: number | null; reply: boolean; replyD: number | null; len: number; guide: boolean; photos: number }
 export interface DeepScan {
   v?: number;
+  /** Maps em "visualização limitada" (sem login no Google): faltam seções. */
+  limited?: boolean;
   steps?: string[];
   overview?: {
     name?: string; rating?: number; reviewCount?: number; category?: string; address?: string; phone?: string;
@@ -59,7 +61,7 @@ export interface ParsedProfile {
   claimPromptSeen?: boolean; // viu o aviso "Reivindicar/Seja o proprietário"
   reviewsKnown?: boolean; mediaKnown?: boolean; postsKnown?: boolean; qaKnown?: boolean; aboutKnown?: boolean;
   // --- Análise profunda (v6) ---
-  deepScan?: boolean; fromSearch?: boolean; steps?: string[];
+  deepScan?: boolean; fromSearch?: boolean; steps?: string[]; limitedView?: boolean;
   weekdayDescriptions?: string[];
   ratingDist?: Record<string, number>; negativeShare?: number;
   lastReviewDays?: number; reviews90d?: number; reviewsCoverDays?: number; reviewsSorted?: boolean; reviewsComplete?: boolean;
@@ -213,7 +215,7 @@ function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
   const d = x.deep;
   const s = x.search;
   if (!d && !s) return p;
-  const out: ParsedProfile = { ...p, deepScan: !!d, fromSearch: !!s, steps: d?.steps };
+  const out: ParsedProfile = { ...p, deepScan: !!d, fromSearch: !!s, steps: d?.steps, limitedView: !!d?.limited };
   const o = d?.overview;
   if (o) {
     out.overviewKnown = true;
@@ -270,7 +272,9 @@ function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
   }
   const ab = d?.about;
   if (ab) {
-    out.aboutKnown = true;
+    // Na visualização limitada a aba Sobre vem incompleta: usamos o que aparece,
+    // mas sem afirmar ausência (atributos/descrição ficam só por presença).
+    out.aboutKnown = !d?.limited;
     const all = (ab.groups ?? []).flatMap((g) => g.items);
     const positive = all.filter((t) => !/^(não|nao|no )\b/i.test(t));
     out.attributesCount = positive.length;
