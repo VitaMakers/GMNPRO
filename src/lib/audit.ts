@@ -65,6 +65,27 @@ export interface PlaceData {
   // undefined = fonte não sabe (não cravar "sem capa"); true/false = certeza.
   hasCover?: boolean;
   realData?: boolean; // dados reais do Business Profile (cliente conectado)
+  // --- Análise profunda da extensão (v6): Busca + Maps, aba por aba ---
+  deepScan?: boolean;
+  fromSearch?: boolean;
+  overviewKnown?: boolean;
+  ratingDist?: Record<string, number>;
+  negativeShare?: number;
+  lastReviewDays?: number;
+  reviews90d?: number;
+  reviewsCoverDays?: number;
+  reviewsComplete?: boolean;
+  negTotal?: number;
+  negReplied?: number;
+  topics?: { t: string; n: number }[];
+  ownerPhotos?: number;
+  lastPostDays?: number;
+  actions?: string[];
+  social?: string[];
+  productsSections?: string[];
+  attributes?: string[];
+  popularTimes?: boolean;
+  priceRange?: string;
   source?: "places" | "extension";
   businessStatus?: string;
   description?: string;
@@ -183,9 +204,13 @@ export function auditPlace(place: PlaceData): AuditReport {
   // extensão, marcamos "não confirmado" em vez de cravar "ausente".
   const hasDesc = !!(place.description && place.description.trim().length > 20);
   const descReadable = place.source === "extension" && place.aboutKnown === true;
-  if (hasDesc) {
-    checks.push(check("description", "Descrição da empresa", "ok", 8, 8, "Descrição preenchida.",
+  const descLen = place.description?.trim().length ?? 0;
+  if (hasDesc && descLen >= 250) {
+    checks.push(check("description", "Descrição da empresa", "ok", 8, 8, `Descrição preenchida (${descLen} caracteres).`,
       "Escreva uma descrição com as palavras-chave que os clientes buscam."));
+  } else if (hasDesc) {
+    checks.push(check("description", "Descrição da empresa", "warn", 5, 8, `Descrição curta (${descLen} caracteres).`,
+      "Use mais da descrição (até 750 caracteres): serviços, diferenciais, bairros atendidos e palavras-chave."));
   } else if (descReadable) {
     checks.push(check("description", "Descrição da empresa", "warn", 0, 8, "Descrição curta ou ausente.",
       "Escreva uma descrição com as palavras-chave que os clientes buscam."));
@@ -228,7 +253,8 @@ export function auditPlace(place: PlaceData): AuditReport {
       revStatus,
       revPts,
       15,
-      reviews > 0 ? `${reviews} avaliações.` : "Nenhuma avaliação.",
+      (reviews > 0 ? `${reviews} avaliações.` : "Nenhuma avaliação.") +
+        (place.topics?.length ? ` Temas mais citados: ${place.topics.slice(0, 5).map((t) => `${t.t} (${t.n})`).join(", ")}.` : ""),
       "Crie uma rotina de pedir avaliações (link e QR code) para acumular volume.",
     ),
   );
@@ -270,9 +296,13 @@ export function auditPlace(place: PlaceData): AuditReport {
         "Adicione todas as categorias que descrevem seus serviços."));
     }
 
-    if (place.hasSpecialHours) {
+    if (place.hasSpecialHours === true) {
       checks.push(check("hesp", "Horário especial (feriados)", "ok", 3, 3, "Horário especial configurado.",
         "Configure horários de feriados para não frustrar o cliente."));
+    } else if (place.hasSpecialHours === false) {
+      checks.push(check("hesp", "Horário especial (feriados)", "warn", 0, 3,
+        "O Google avisa que \"os horários podem ser diferentes\": o horário de feriado não foi confirmado pelo proprietário.",
+        "Confirme os horários de feriados no perfil para o Google parar de exibir o aviso de incerteza."));
     } else {
       checks.push(unknownCheck("hesp", "Horário especial (feriados)",
         "Não confirmado pela análise externa.",
@@ -280,9 +310,14 @@ export function auditPlace(place: PlaceData): AuditReport {
     }
 
     const attrs = place.attributesCount ?? 0;
-    if (attrs >= 1) {
+    const attrTip = "Preencha atributos (wi-fi, acessibilidade, formas de pagamento, etc.).";
+    if (place.deepScan && place.aboutKnown) {
+      const st: CheckStatus = attrs >= 8 ? "ok" : attrs >= 1 ? "warn" : "fail";
+      checks.push(check("attrs", "Atributos / opções de serviço", st, attrs >= 8 ? 5 : attrs >= 3 ? 3 : attrs >= 1 ? 2 : 0, 5,
+        attrs ? `${attrs} atributo(s) na aba Sobre.` : "Nenhum atributo preenchido na aba Sobre.", attrTip));
+    } else if (attrs >= 1) {
       checks.push(check("attrs", "Atributos / opções de serviço", attrs >= 3 ? "ok" : "warn", attrs >= 3 ? 5 : 2, 5,
-        `${attrs} atributo(s).`, "Preencha atributos (wi-fi, acessibilidade, formas de pagamento, etc.)."));
+        `${attrs} atributo(s).`, attrTip));
     } else {
       checks.push(unknownCheck("attrs", "Atributos / opções de serviço",
         "Não confirmado pela análise externa.",
@@ -341,7 +376,13 @@ export function auditPlace(place: PlaceData): AuditReport {
     }
 
     const posts = place.postsCount ?? 0;
-    if (posts >= 1) {
+    const lp = place.lastPostDays;
+    if (posts >= 1 && typeof lp === "number") {
+      const st: CheckStatus = lp <= 7 ? "ok" : "warn";
+      checks.push(check("posts", "Postagens recentes", st, lp <= 7 ? 6 : lp <= 30 ? 4 : 1, 6,
+        `${posts} postagem(ns) · a última há ${lp === 0 ? "menos de 1 dia" : `${lp} dia(s)`}${lp > 30 ? " (perfil parado)" : ""}.`,
+        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+    } else if (posts >= 1) {
       checks.push(check("posts", "Postagens recentes", "ok", 6, 6,
         `${posts} postagem(ns)${place.lastPost ? ` · última ${place.lastPost}` : ""}.`,
         "Poste novidades/ofertas toda semana para manter o perfil ativo."));
@@ -356,10 +397,9 @@ export function auditPlace(place: PlaceData): AuditReport {
     if (place.photos360 === true) {
       checks.push(check("fotos360", "Fotos 360°", "ok", 2, 2, "Tem foto(s) 360°.",
         "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
-    } else if (place.mediaKnown) {
-      checks.push(check("fotos360", "Fotos 360°", "warn", 0, 2, "Sem fotos 360°.",
-        "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
     } else {
+      // A galeria sempre mostra "Vista de rua e 360°" (Street View), então a
+      // ausência de tour próprio não dá para afirmar pela ficha pública.
       checks.push(unknownCheck("fotos360", "Fotos 360°", "Não confirmado pela análise externa.",
         "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
     }
@@ -383,6 +423,85 @@ export function auditPlace(place: PlaceData): AuditReport {
       checks.push(check("resp", "Respostas às avaliações", rate >= 0.7 ? "ok" : rate > 0 ? "warn" : "fail", rate >= 0.7 ? 5 : rate > 0 ? 2 : 0, 5,
         `${rep} de ${place.reviewsSampled} avaliações recentes respondidas pelo proprietário.`,
         "Responda as avaliações (boas e ruins) — mostra cuidado e melhora a reputação."));
+    }
+  }
+
+  // ---------- Itens da análise profunda (extensão v6) ----------
+  if (place.source === "extension" && place.deepScan) {
+    // Respostas às avaliações negativas (1 a 3 estrelas) da amostra lida.
+    const negT = place.negTotal ?? 0;
+    if (place.reviewsKnown && negT > 0) {
+      const negR = place.negReplied ?? 0;
+      const st: CheckStatus = negR === negT ? "ok" : negR > 0 ? "warn" : "fail";
+      checks.push(check("negresp", "Respostas às avaliações negativas", st, negR === negT ? 5 : negR > 0 ? 2 : 0, 5,
+        `${negR} de ${negT} avaliações de 1 a 3 estrelas lidas têm resposta do proprietário.`,
+        "Responda TODAS as avaliações negativas com educação e solução — quem lê decide por elas."));
+    }
+
+    // Frescor: quando foi a avaliação mais recente.
+    if (typeof place.lastReviewDays === "number") {
+      const d = place.lastReviewDays;
+      const st: CheckStatus = d <= 30 ? "ok" : d <= 90 ? "warn" : "fail";
+      checks.push(check("recentes", "Avaliações recentes", st, d <= 30 ? 5 : d <= 90 ? 2 : 0, 5,
+        d <= 1 ? "A avaliação mais recente é de hoje ou ontem." : `A avaliação mais recente é de ${d} dias atrás.`,
+        "Avaliações recentes pesam no ranking: peça avaliação a cada atendimento."));
+    }
+
+    // Ritmo: avaliações nos últimos 90 dias (só crava se a amostra cobre 90 dias).
+    if (typeof place.reviews90d === "number") {
+      const n = place.reviews90d;
+      const covers = (place.reviewsCoverDays ?? 0) >= 90 || place.reviewsComplete === true;
+      if (n >= 6 || covers) {
+        const st: CheckStatus = n >= 6 ? "ok" : n >= 1 ? "warn" : "fail";
+        checks.push(check("ritmo", "Ritmo de novas avaliações", st, n >= 6 ? 4 : n >= 1 ? 2 : 0, 4,
+          `${n}${covers ? "" : "+"} avaliação(ões) nos últimos 90 dias.`,
+          "Mantenha um fluxo constante (2 ou mais por mês) com link/QR code de avaliação."));
+      }
+    }
+
+    // Distribuição das notas: peso das avaliações de 1 e 2 estrelas.
+    if (typeof place.negativeShare === "number") {
+      const pct = Math.round(place.negativeShare * 100);
+      const st: CheckStatus = pct <= 5 ? "ok" : pct <= 12 ? "warn" : "fail";
+      checks.push(check("dist", "Avaliações de 1 e 2 estrelas", st, pct <= 5 ? 4 : pct <= 12 ? 2 : 0, 4,
+        `${pct}% das avaliações são de 1 ou 2 estrelas.`,
+        "Trate as causas das reclamações e peça avaliação aos clientes satisfeitos para diluir as negativas."));
+    }
+
+    if (place.overviewKnown) {
+      const acts = place.actions ?? [];
+      checks.push(check("acoes", "Botões de ação (agendar, reservar, cardápio, pedido)", acts.length ? "ok" : "warn", acts.length ? 3 : 0, 3,
+        acts.length ? `Disponível: ${acts.slice(0, 4).join(", ")}.` : "Nenhum botão de ação na ficha.",
+        "Ative os links de agendamento/reserva/cardápio/pedido no perfil (quando a sua categoria permitir)."));
+
+      const soc = place.social ?? [];
+      checks.push(check("social", "Redes sociais vinculadas", soc.length ? "ok" : "warn", soc.length ? 2 : 0, 2,
+        soc.length ? `Vinculadas: ${soc.join(", ")}.` : "Nenhuma rede social vinculada ao perfil.",
+        "Adicione Instagram, Facebook e outras redes no perfil (campo Perfis sociais)."));
+
+      if (place.productsSections?.length) {
+        checks.push(check("prodserv", "Produtos / serviços cadastrados", "ok", 4, 4,
+          `Seções na ficha: ${place.productsSections.join(", ")}.`,
+          "Cadastre produtos e serviços com foto, preço e descrição."));
+      } else {
+        checks.push(unknownCheck("prodserv", "Produtos / serviços cadastrados",
+          "Não aparecem na ficha pública — não confirmado pela análise externa.",
+          "Cadastre produtos e serviços com foto, preço e descrição."));
+      }
+    }
+
+    if (typeof place.ownerPhotos === "number") {
+      const n = place.ownerPhotos;
+      checks.push(check("fotosprop", "Fotos enviadas pelo proprietário", n >= 10 ? "ok" : "warn", n >= 10 ? 4 : n >= 1 ? 2 : 0, 4,
+        `${n} foto(s) publicadas pelo proprietário.`,
+        "Publique fotos próprias toda semana (fachada, equipe, produtos) — não dependa das fotos de clientes."));
+    }
+
+    if (place.website) {
+      const https = /^https:\/\//i.test(place.website);
+      checks.push(check("https", "Site seguro (https)", https ? "ok" : "warn", https ? 2 : 0, 2,
+        https ? "O site abre com https." : "O site está sem https (aparece como \"não seguro\").",
+        "Ative o certificado SSL (https) do site — o Google e os clientes desconfiam de site não seguro."));
     }
   }
 

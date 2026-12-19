@@ -17,6 +17,33 @@ export interface ExtScrape {
   postsText?: string;
   qaText?: string;
   aboutText?: string;
+  /** Varredura profunda do Maps (extensão v6+). Ausente em versões antigas. */
+  deep?: DeepScan;
+  /** Dados lidos no painel da Busca do Google (fluxo Busca → Maps). */
+  search?: SearchScan;
+  searchText?: string;
+}
+
+export interface DeepReview { r: number | null; d: number | null; reply: boolean; replyD: number | null; len: number; guide: boolean; photos: number }
+export interface DeepScan {
+  v?: number;
+  /** Maps em "visualização limitada" (sem login no Google): faltam seções. */
+  limited?: boolean;
+  steps?: string[];
+  overview?: {
+    name?: string; rating?: number; reviewCount?: number; category?: string; address?: string; phone?: string;
+    website?: string; plusCode?: string; claim?: boolean; actions?: string[]; social?: string[]; hours?: string[];
+    specialHours?: boolean; popularTimes?: boolean; price?: string; dist?: Record<string, number>;
+    productsSections?: string[]; ownerPostsSection?: boolean; tabs?: string[];
+  };
+  reviews?: { sorted?: boolean; loaded?: number; complete?: boolean; items?: DeepReview[]; topics?: { t: string; n: number }[] } | null;
+  posts?: { opened?: boolean; count?: number; lastDays?: number | null };
+  about?: { groups?: { h: string; items: string[] }[]; description?: string } | null;
+  media?: { total?: number; owner?: number; videos?: number; chips?: string[]; has360?: boolean } | null;
+}
+export interface SearchScan {
+  name?: string; website?: string; category?: string; address?: string; phone?: string;
+  social?: string[]; actions?: string[]; claim?: boolean; posts?: number; lastPostDays?: number; qaCount?: number;
 }
 
 export interface ParsedProfile {
@@ -33,6 +60,16 @@ export interface ParsedProfile {
   // "não confirmado" em vez de afirmar ausência.
   claimPromptSeen?: boolean; // viu o aviso "Reivindicar/Seja o proprietário"
   reviewsKnown?: boolean; mediaKnown?: boolean; postsKnown?: boolean; qaKnown?: boolean; aboutKnown?: boolean;
+  // --- Análise profunda (v6) ---
+  deepScan?: boolean; fromSearch?: boolean; steps?: string[]; limitedView?: boolean;
+  weekdayDescriptions?: string[];
+  ratingDist?: Record<string, number>; negativeShare?: number;
+  lastReviewDays?: number; reviews90d?: number; reviewsCoverDays?: number; reviewsSorted?: boolean; reviewsComplete?: boolean;
+  negTotal?: number; negReplied?: number; topics?: { t: string; n: number }[];
+  avgReviewLen?: number; reviewsWithPhotos?: number; localGuides?: number;
+  ownerPhotos?: number; lastPostDays?: number;
+  actions?: string[]; social?: string[]; productsSections?: string[];
+  overviewKnown?: boolean; popularTimes?: boolean; priceRange?: string; plusCode?: string;
 }
 
 export function parseScrape(x: ExtScrape): ParsedProfile {
@@ -132,14 +169,19 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
   }
 
   const hasHours = /\b(Aberto|Fechado|Horário|Fecha|Abre às|Abre)\b/i.test(T);
-  const hasSpecialHours = /feriado|Horário especial|horário comercial especial|Horas especiais/i.test(T);
+  // "Os horários podem ser diferentes" é o aviso do Google quando o dono NÃO
+  // confirmou o horário do feriado — antes isso contava como "configurado".
+  const hasSpecialHours = /podem ser diferentes|may differ/i.test(T) ? false
+    : /Horário especial|horário de feriado|Horas especiais|holiday hours/i.test(T) ? true : undefined;
   // Verificação: a página pública não traz um selo de "verificado". O único sinal
   // é o aviso "Reivindicar/Seja o proprietário" (que indica NÃO reivindicado).
   // Visto o aviso => verified=false (confiável). Sem o aviso => undefined (não dá
   // para confirmar só pela ficha pública); o servidor marca "não confirmado".
   const claimPromptSeen = /Reivindicar|Reivindique|É você o propriet|Seja o propriet|É o seu negócio/i.test(T);
   const verified = claimPromptSeen ? false : undefined;
-  const photos360 = MT ? /\b360\b|esféric/i.test(MT) : undefined;
+  // "Vista de rua e 360°" existe para quase toda ficha (Street View): só conta
+  // tour virtual / 360° próprio. Sem isso, não confirmamos (nem sim nem não).
+  const photos360 = /tour virtual|(^|\n)\s*360/i.test(MT) ? true : undefined;
   const lastPost = (() => { const m = PT.match(/(há|faz)\s+([^\n.,]{1,20})/i); return m ? m[0] : undefined; })();
   const ownerReplies = (RT.match(/Resposta d[oa] propriet[áa]ri|Response from the owner/gi) || []).length;
   const reviewsSampled = (RT.match(/\b(há|faz)\s+\d|\d+\s+(dia|semana|mês|mes|ano)s?\s+atrás|ago\b/gi) || []).length || undefined;
@@ -150,7 +192,7 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
   const secondaryCount = secMatch ? Math.max(0, secMatch[1].split(/,|·/).filter((x) => x.trim()).length - 1) : 0;
   const businessStatus = /Fechado permanentemente|Encerrado definitivamente/i.test(T) ? "CLOSED_PERMANENTLY" : "OPERATIONAL";
 
-  return {
+  const base: ParsedProfile = {
     name, rating, reviewCount, category, address, phone, website: x.website,
     hasHours, businessStatus,
     description, photoCount, photoUrl: photos[0],
@@ -162,4 +204,104 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
     claimPromptSeen,
     reviewsKnown: !!RT, mediaKnown: !!MT, postsKnown: !!PT, qaKnown: !!QT, aboutKnown: !!AB,
   };
+  return applyDeep(base, x);
+}
+
+const posInt = (n: unknown) => (typeof n === "number" && isFinite(n) && n >= 0 ? Math.round(n) : undefined);
+
+/** Sobrepõe o que a varredura profunda leu de forma ESTRUTURADA (rótulos do
+ *  Google) ao que o parser de texto deduziu. Só preenche o que foi lido. */
+function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
+  const d = x.deep;
+  const s = x.search;
+  if (!d && !s) return p;
+  const out: ParsedProfile = { ...p, deepScan: !!d, fromSearch: !!s, steps: d?.steps, limitedView: !!d?.limited };
+  const o = d?.overview;
+  if (o) {
+    out.overviewKnown = true;
+    if (o.name) out.name = o.name;
+    if (typeof o.rating === "number" && o.rating >= 1 && o.rating <= 5) out.rating = o.rating;
+    if (posInt(o.reviewCount) != null) out.reviewCount = posInt(o.reviewCount);
+    if (o.category) out.category = o.category.slice(0, 60);
+    if (o.address) out.address = o.address.slice(0, 200);
+    if (o.phone) out.phone = o.phone.slice(0, 40);
+    if (o.website) out.website = o.website;
+    if (o.hours?.length) { out.weekdayDescriptions = o.hours.slice(0, 7); out.hasHours = true; }
+    if (typeof o.specialHours === "boolean") out.hasSpecialHours = o.specialHours;
+    if (o.claim) { out.claimPromptSeen = true; out.verified = false; }
+    out.actions = (o.actions ?? []).slice(0, 15);
+    out.social = [...new Set(o.social ?? [])];
+    out.productsSections = o.productsSections ?? [];
+    out.popularTimes = o.popularTimes;
+    out.priceRange = o.price;
+    out.plusCode = o.plusCode;
+    if (o.dist) {
+      const dist: Record<string, number> = {};
+      for (const k of ["1", "2", "3", "4", "5"]) dist[k] = posInt(o.dist[k]) ?? 0;
+      const tot = Object.values(dist).reduce((a, b) => a + b, 0);
+      if (tot > 0) { out.ratingDist = dist; out.negativeShare = (dist["1"] + dist["2"]) / tot; }
+    }
+  }
+  const r = d?.reviews;
+  if (r?.items?.length) {
+    const items = r.items;
+    out.reviewsKnown = true;
+    out.reviewsSampled = items.length;
+    out.ownerReplies = items.filter((i) => i.reply).length;
+    const neg = items.filter((i) => i.r != null && i.r <= 3);
+    out.negTotal = neg.length;
+    out.negReplied = neg.filter((i) => i.reply).length;
+    out.reviewsSorted = !!r.sorted;
+    out.reviewsComplete = !!r.complete;
+    const ages = items.map((i) => i.d).filter((v): v is number => typeof v === "number");
+    if (r.sorted && ages.length) {
+      out.lastReviewDays = Math.min(...ages);
+      out.reviewsCoverDays = Math.max(...ages);
+      out.reviews90d = ages.filter((a) => a <= 90).length;
+    }
+    const lens = items.map((i) => i.len).filter((v) => v > 0);
+    out.avgReviewLen = lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 0;
+    out.reviewsWithPhotos = items.filter((i) => i.photos > 0).length;
+    out.localGuides = items.filter((i) => i.guide).length;
+  }
+  if (r?.topics?.length) out.topics = r.topics.slice(0, 10);
+  if (d?.posts?.opened) {
+    out.postsKnown = true;
+    out.postsCount = posInt(d.posts.count) ?? 0;
+    if (typeof d.posts.lastDays === "number") out.lastPostDays = d.posts.lastDays;
+  }
+  const ab = d?.about;
+  if (ab) {
+    // Na visualização limitada a aba Sobre vem incompleta: usamos o que aparece,
+    // mas sem afirmar ausência (atributos/descrição ficam só por presença).
+    out.aboutKnown = !d?.limited;
+    const all = (ab.groups ?? []).flatMap((g) => g.items);
+    const positive = all.filter((t) => !/^(não|nao|no )\b/i.test(t));
+    out.attributesCount = positive.length;
+    out.attributes = positive.slice(0, 30);
+    if (ab.description && ab.description.length > (out.description?.length ?? 0)) out.description = ab.description.slice(0, 1000);
+  }
+  const m = d?.media;
+  if (m) {
+    out.mediaKnown = true;
+    if (posInt(m.total) && (posInt(m.total) ?? 0) > (out.photoCount ?? 0)) out.photoCount = posInt(m.total);
+    if (posInt(m.owner) != null) out.ownerPhotos = posInt(m.owner);
+    if (posInt(m.videos) != null) out.videoCount = posInt(m.videos);
+    if (m.has360) out.photos360 = true;
+  }
+  if (s) {
+    if (!out.website && s.website) out.website = s.website;
+    if (!out.phone && s.phone) out.phone = s.phone;
+    if (!out.address && s.address) out.address = s.address;
+    if (s.claim) { out.claimPromptSeen = true; out.verified = false; }
+    out.social = [...new Set([...(out.social ?? []), ...(s.social ?? [])])];
+    out.actions = [...new Set([...(out.actions ?? []), ...(s.actions ?? [])])].slice(0, 15);
+    // Posts vistos na Busca valem quando o Maps não tinha a aba de Atualizações.
+    if (!out.postsCount && s.posts) {
+      out.postsCount = s.posts; out.postsKnown = true;
+      if (typeof s.lastPostDays === "number") out.lastPostDays = s.lastPostDays;
+    }
+    if (out.qaCount == null && s.qaCount != null) out.qaCount = s.qaCount;
+  }
+  return out;
 }
