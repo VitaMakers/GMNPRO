@@ -513,6 +513,7 @@
     await sleep(1500);
     const deep = { v: 6, startedAt: Date.now() };
     const steps = [];
+    DIAG.length = 0; // zera o diagnóstico a cada análise (não acumula entre perfis)
 
     progress("Lendo a visão geral (horários, contatos, botões)…", 12);
     try { deep.overview = await scanOverview(); steps.push("overview"); dlog("Visão geral", true, [deep.overview?.rating ? `nota ${deep.overview.rating}` : "", deep.overview?.reviewCount ? `${deep.overview.reviewCount} avaliações` : "", deep.overview?.coverPresent ? "capa" : "", deep.overview?.logoPresent ? "logo" : ""].filter(Boolean).join(", ")); } catch (e) { deep.overviewError = String(e).slice(0, 120); dlog("Visão geral", false, String(e).slice(0, 80)); }
@@ -528,10 +529,10 @@
 
     progress("Lendo a aba Sobre (atributos e descrição)…", 66);
     let aboutText = "";
-    try { deep.about = await scanAbout(); if (deep.about) { steps.push("about"); aboutText = deep.about.text || ""; delete deep.about.text; dlog("Sobre (atributos)", true, `${deep.about.attributes?.length ?? 0} atributos`); } else { dlog("Sobre", false, "aba não abriu"); } } catch (e) { dlog("Sobre", false, String(e).slice(0, 80)); }
+    try { deep.about = await scanAbout(); if (deep.about) { steps.push("about"); aboutText = deep.about.text || ""; delete deep.about.text; const nAttr = (deep.about.groups || []).reduce((n, g) => n + ((g.items || []).length), 0); dlog("Sobre (atributos)", true, `${nAttr} atributos`); } else { dlog("Sobre", false, "aba não abriu"); } } catch (e) { dlog("Sobre", false, String(e).slice(0, 80)); }
 
     progress("Abrindo a galeria de fotos…", 70);
-    try { deep.media = await scanMedia(); if (deep.media) { steps.push("media"); dlog("Galeria de fotos", true, [`${deep.media.total ?? "?"} fotos`, deep.media.has360 ? "360°" : "", deep.media.videos ? `${deep.media.videos} vídeos` : ""].filter(Boolean).join(", ")); } else { dlog("Galeria de fotos", false, "não abriu — 360°/vídeos ficam não confirmados"); } } catch (e) { dlog("Galeria de fotos", false, String(e).slice(0, 80)); }
+    try { deep.media = await scanMedia(); if (deep.media) { steps.push("media"); dlog("Galeria de fotos", true, [`${deep.media.total ?? "?"} fotos carregadas na galeria`, deep.media.has360 ? "360°" : "", deep.media.videos ? `${deep.media.videos} vídeos` : ""].filter(Boolean).join(", ")); } else { dlog("Galeria de fotos", false, "não abriu — 360°/vídeos ficam não confirmados"); } } catch (e) { dlog("Galeria de fotos", false, String(e).slice(0, 80)); }
 
     // Perguntas e respostas (quando o Maps ainda mostra a seção).
     let qaText = "";
