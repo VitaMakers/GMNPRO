@@ -612,13 +612,13 @@
     return resp?.ok ? "✓ Pré-análise aberta (nota " + (resp.score ?? "—") + ")" : resp?.status === 401 ? "Faça login no GMN Profile" : "Erro: " + (resp?.error ?? "falhou");
   }
 
-  async function run(btn) {
+  async function run(btn, hint) {
     if (running) return;
     running = true;
     try {
       if (isMaps()) {
         setBtn(btn, "Analisando a fundo…", true);
-        const data = await deepMaps();
+        const data = await deepMaps(hint);
         if (!data || !data.name) { progressEnd("Abra a ficha de uma empresa no Maps.", false); setBtn(btn, "Pré-análise GMN", false); return; }
         progress("Enviando ao GMN Profile…", 95);
         const resp = await send(data);
@@ -630,11 +630,11 @@
         await sleep(800);
         const search = scanSearch();
         if (!search.name) { progressEnd("Não encontrei o painel de uma empresa aqui.", false); setBtn(btn, "Pré-análise GMN", false); return; }
-        progress("Abrindo a mesma empresa no Google Maps para a análise profunda (outra aba)…", 15);
-        setBtn(btn, "Analisando no Maps…", true);
-        const resp = await new Promise((res) => chrome.runtime.sendMessage({ type: "gmnpro-search-then-maps", search }, (r) => res(r || { ok: false, error: chrome.runtime.lastError?.message })));
-        progressEnd(resp?.ok ? "Pronto! A pré-análise abriu em outra aba." : finishMsg(resp), !!resp?.ok);
-        setBtn(btn, finishMsg(resp), false);
+        progress("Abrindo a ficha no Google Maps — a análise completa roda lá (aba nova). Não feche a aba do Maps.", 20);
+        setBtn(btn, "Abrindo no Maps…", true);
+        const resp = await new Promise((res) => chrome.runtime.sendMessage({ type: "gmnpro-open-maps-run", search }, (r) => res(r || { ok: false, error: chrome.runtime.lastError?.message })));
+        progressEnd(resp?.ok ? "Análise rodando na aba do Maps. O resultado abre quando terminar." : finishMsg(resp), !!resp?.ok);
+        setBtn(btn, resp?.ok ? "Rodando no Maps…" : finishMsg(resp), false);
       }
     } catch (e) {
       progressEnd("Falha: " + (e?.message || e), false);
@@ -647,7 +647,7 @@
 
   // Mensagens do popup (iniciar) e do background (varredura no Maps aberto por ele).
   chrome.runtime.onMessage.addListener((msg, _s, reply) => {
-    if (msg?.type === "gmnpro-run") { run(document.getElementById("gmnpro-btn")); reply({ ok: true }); return; }
+    if (msg?.type === "gmnpro-run") { run(document.getElementById("gmnpro-btn"), msg.hint); reply({ ok: true }); return; }
     if (msg?.type === "gmnpro-ping") { reply({ ok: true, maps: isMaps(), ready: !!main() }); return; }
     // Diagnóstico: devolve só a leitura do painel da Busca (não envia nada).
     if (msg?.type === "gmnpro-search-scan") { reply({ ok: true, data: isMaps() ? null : scanSearch() }); return; }
