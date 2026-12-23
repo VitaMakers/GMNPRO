@@ -12,6 +12,8 @@ export interface ExtScrape {
   title?: string;
   mapsUri?: string;
   isMaps?: boolean;
+  lat?: number;
+  lng?: number;
   reviewsText?: string;
   mediaText?: string;
   postsText?: string;
@@ -55,6 +57,7 @@ export interface ParsedProfile {
   businessStatus?: string; description?: string; photoCount?: number; photoUrl?: string;
   postsCount?: number; qaCount?: number; qaAnswered?: number;
   attributesCount?: number; attributes?: string[]; foundingDate?: string; mapsUri?: string;
+  lat?: number; lng?: number;
   secondaryCount?: number; hasSpecialHours?: boolean; videoCount?: number; hasLogo?: boolean; ownerReplies?: number; reviewsSampled?: number;
   photos360?: boolean; lastPost?: string;
   // Sinais de CONFIANÇA: quais seções a extensão realmente conseguiu abrir/ler.
@@ -183,9 +186,21 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
   // para confirmar só pela ficha pública); o servidor marca "não confirmado".
   const claimPromptSeen = /Reivindicar|Reivindique|É você o propriet|Seja o propriet|É o seu negócio/i.test(T);
   const verified = claimPromptSeen ? false : undefined;
-  // "Vista de rua e 360°" existe para quase toda ficha (Street View): só conta
-  // tour virtual / 360° próprio. Sem isso, não confirmamos (nem sim nem não).
-  const photos360 = /tour virtual|(^|\n)\s*360/i.test(MT) ? true : undefined;
+  // A aba de fotos ganha "360°" no nome (ex.: "Street View e 360°", "Tour virtual")
+  // quando há fotos 360° de verdade; só "Vista de rua"/"Street View" sem 360° não
+  // conta. MT é só a lista de abas da galeria, então procurar "360" nela é seguro.
+  const photos360 = /tour virtual|visita virtual|360/i.test(MT) ? true : undefined;
+  // Coordenadas reais: da extensão (x.lat/x.lng) ou extraídas da URL do Maps que
+  // ela já envia (mapsUri). "!3d<lat>!4d<lng>" é a posição exata; "@lat,lng" é o
+  // centro do mapa (fallback). Assim funciona até na extensão já instalada.
+  const coord = (() => {
+    if (typeof x.lat === "number" && typeof x.lng === "number") return { lat: x.lat, lng: x.lng };
+    const u = x.mapsUri || "";
+    let m = u.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) || u.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (!m) return { lat: undefined as number | undefined, lng: undefined as number | undefined };
+    const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : { lat: undefined as number | undefined, lng: undefined as number | undefined };
+  })();
   const lastPost = (() => { const m = PT.match(/(há|faz)\s+([^\n.,]{1,20})/i); return m ? m[0] : undefined; })();
   const ownerReplies = (RT.match(/Resposta d[oa] propriet[áa]ri|Response from the owner/gi) || []).length;
   const reviewsSampled = (RT.match(/\b(há|faz)\s+\d|\d+\s+(dia|semana|mês|mes|ano)s?\s+atrás|ago\b/gi) || []).length || undefined;
@@ -202,7 +217,7 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
     description, photoCount, photoUrl: photos[0],
     postsCount, qaCount, qaAnswered,
     attributesCount: attrSet.size || undefined, attributes: attrSet.size ? [...attrSet].slice(0, 25) : undefined,
-    foundingDate: founding, mapsUri: x.mapsUri,
+    foundingDate: founding, mapsUri: x.mapsUri, lat: coord.lat, lng: coord.lng,
     secondaryCount, hasSpecialHours, videoCount, verified, hasLogo: false,
     ownerReplies, reviewsSampled, photos360, lastPost,
     claimPromptSeen,

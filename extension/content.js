@@ -448,7 +448,7 @@
     res.total = await countGallery();
     res.owner = await countChip(/^(do|pelo|por)\s+proprietario|^by owner|^from the owner/, "do proprietário");
     res.videos = await countChip(/^videos?$/, "vídeos");
-    res.has360 = res.chips.some((s) => /tour virtual|^360/i.test(norm(s))) || undefined;
+    res.has360 = res.chips.some((s) => /360|tour virtual|visita virtual/i.test(norm(s))) || undefined;
     // Volta para a ficha.
     await goBack();
     return res;
@@ -517,7 +517,19 @@
       mediaText: deep.media ? (deep.media.chips || []).join("\n") : "",
       photos, website: o.website, category: o.category,
       title: document.title, mapsUri: location.href.split("?")[0], isMaps: true, deep,
+      ...placeCoords(),
     };
+  }
+
+  /** Coordenadas REAIS do lugar, lidas da URL do Maps. "!3d<lat>!4d<lng>" é a
+   *  posição exata do estabelecimento; "@lat,lng" é o centro do mapa (fallback). */
+  function placeCoords() {
+    const href = location.href;
+    let m = href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    if (!m) m = href.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (!m) return {};
+    const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+    return isFinite(lat) && isFinite(lng) ? { lat, lng } : {};
   }
 
   // ---------- Busca do Google: painel da empresa ----------
