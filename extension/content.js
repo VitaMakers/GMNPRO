@@ -383,8 +383,23 @@
   }
 
   // ---------- Maps: Atualizações (postagens) ----------
+  // No computador o Google mostra as postagens na seção "Do proprietário" da
+  // visão geral, sem aba. Sobe do título até achar a data, sem sair da seção.
+  function ownerSection() {
+    const h = [...(main()?.querySelectorAll("h2, h3, [role='heading']") || [])].find((x) => /^(do proprietario|from the owner|atualizacoes d|updates from)/.test(norm(txt(x))));
+    if (!h) return { opened: false };
+    let el = h, last = null;
+    for (let i = 0; i < 6 && el.parentElement; i++) {
+      el = el.parentElement;
+      const t = el.innerText || "";
+      if (t.length > 1500 || el.querySelector("h1, .jftiEf, [data-item-id]")) break;
+      const d = (t.match(/(há|faz)\s+(um|uma|\d+)\s+(minuto|hora|dia|semana|mês|mes|meses|ano)s?/gi) || []).map(ageDays).filter((x) => x != null);
+      if (d.length) { last = Math.min(...d); break; }
+    }
+    return { opened: true, count: 1, lastDays: last, text: "" };
+  }
   async function scanPosts() {
-    if (!(await openTab(["atualizacoes", "novidades", "postagens", "updates", "posts"]))) return { opened: false };
+    if (!(await openTab(["atualizacoes", "novidades", "postagens", "updates", "posts"]))) return ownerSection();
     await scrollAll(mapsPane(), { max: 20, wait: 900 });
     const t = main()?.innerText || "";
     const dates = (t.match(/(há|faz)\s+(um|uma|\d+)\s+(minuto|hora|dia|semana|mês|mes|meses|ano)s?/gi) || []).map(ageDays).filter((x) => x != null);

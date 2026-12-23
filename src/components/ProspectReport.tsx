@@ -58,6 +58,7 @@ export default function ProspectReport({ snapshot: s, branding: b, createdAt }: 
           <div>
             <h2>{score >= 75 ? "Perfil bom" : score >= 50 ? "Perfil razoável" : "Perfil fraco"}</h2>
             <p>{s.partial ? "Nota parcial: nem todas as seções da ficha foram lidas, e o que não foi lido não entra na conta." : "Calculada com os itens que foi possível ler na ficha pública."} É um critério próprio desta análise, não uma nota do Google.</p>
+            {!!s.fill?.total && <p><strong>Preenchimento:</strong> {s.fill.done} de {s.fill.total} itens que o Google pede e que foi possível ler.</p>}
             {!!s.capReasons?.length && <p><strong>Nota limitada por:</strong> {s.capReasons.join(", ")}.</p>}
           </div>
         </section>
@@ -95,7 +96,7 @@ export default function ProspectReport({ snapshot: s, branding: b, createdAt }: 
         <section><h2>Checklist completo</h2>
           <table><thead><tr><th>Item</th><th>Situação</th><th>O que vimos</th></tr></thead>
             <tbody>{known.map((x) => <tr key={x.key}><td>{x.label}<small className="pr-org">{checkOrigin(x.key)}</small></td><td style={{ color: TONE[x.status], fontWeight: 600 }}>{WORD[x.status]}</td><td>{x.detail}</td></tr>)}</tbody></table>
-          <p className="pr-org">&ldquo;Orientação do Google&rdquo;: o Google recomenda o item. Os limites usados para avaliar cada item são critério GMN.</p>
+          <p className="pr-org">Origem dos itens: Central de Ajuda do Perfil da Empresa no Google. O Google não divulga pesos nem fórmula de nota: os pontos e as faixas são critério desta análise.</p>
         </section>
       )}
 

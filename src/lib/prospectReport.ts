@@ -21,6 +21,7 @@ export interface ProspectSnapshot {
   partial: boolean;
   score?: number;
   capReasons?: string[];
+  fill?: { done: number; total: number };
   photoUrl?: string;
   place: Pick<PlaceData, "name" | "address" | "primaryType" | "phone" | "website" | "rating" | "reviewCount" | "photoCount" | "weekdayDescriptions">;
   reviews?: Pick<PlaceData, "reviewsSampled" | "reviewReplies" | "negTotal" | "negReplied" | "lastReviewDays" | "topics">;
@@ -63,6 +64,7 @@ export function buildProspectSnapshot(report: AuditReport, competitors: Competit
     kind: "prospect", title: name, sections, checks, partial: isPartial(report),
     score: has("nota") ? num(report.score) : undefined,
     capReasons: has("nota") && Array.isArray(report.cap?.reasons) ? report.cap.reasons.slice(0, 7).map((r) => String(r).slice(0, 200)) : undefined,
+    fill: has("nota") && report.fill ? { done: num(report.fill.done) ?? 0, total: num(report.fill.total) ?? 0 } : undefined,
     photoUrl: url(p.photoUrl),
     place: has("perfil")
       ? {

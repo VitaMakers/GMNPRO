@@ -125,7 +125,7 @@ export default function ProfileStrengthCard({ location, title: activeTitle = "",
           <div className="flex items-center gap-4">
             <EmptyRing />
             <div>
-              <p className="font-display text-base font-bold">Força do perfil</p>
+              <p className="font-display text-base font-bold">Nota do perfil (GMN)</p>
               <p className="text-sm text-muted">
                 Descubra a pontuação do seu perfil — e o que falta para chegar aos 100%.
               </p>
@@ -160,7 +160,7 @@ export default function ProfileStrengthCard({ location, title: activeTitle = "",
 
         <div className="flex-1 text-center sm:text-left">
           <div className="flex items-center justify-center gap-2 sm:justify-start">
-            <p className="font-display text-lg font-bold">Força do perfil</p>
+            <p className="font-display text-lg font-bold">Nota do perfil (GMN)</p>
             <span
               className="rounded-full px-2.5 py-0.5 text-xs font-bold"
               style={{ background: `${color}1a`, color }}
@@ -357,7 +357,7 @@ function StrengthV2({
     <div className="g" style={{ display: "flex", flexDirection: "column" }}>
       <div className="hd">
         <div style={{ minWidth: 0 }}>
-          <h3>Força do perfil</h3>
+          <h3>Nota do perfil (GMN)</h3>
           <div className="lab" style={{ fontSize: 10.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {name || "Perfil selecionado"}
             {data?.verified ? " · verificado" : ""}

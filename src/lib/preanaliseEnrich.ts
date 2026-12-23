@@ -36,14 +36,9 @@ export async function enrichWithRealData(place: PlaceData, userId: string): Prom
       .eq("user_id", userId);
     const rows = (data as { location_name: string; title: string | null }[] | null) ?? [];
     if (!rows.length) return;
-    const match = rows.find((r) => {
-      const t = normName(r.title ?? "");
-      if (!t) return false;
-      return (
-        t === target ||
-        (t.length > 5 && target.length > 5 && (t.startsWith(target) || target.startsWith(t)))
-      );
-    });
+    // Só nome IGUAL e único: "Loja" não pode emprestar fotos para "Loja Unidade 2".
+    const same = rows.filter((r) => normName(r.title ?? "") === target);
+    const match = same.length === 1 ? same[0] : null;
     if (!match) return;
     const token = await getValidAccessToken(admin, userId);
     const sum = await fetchMediaSummary(token, match.location_name);

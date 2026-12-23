@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { checkOrigin, isIncomplete, type AuditReport, type CheckResult, type PlaceData } from "@/lib/audit";
+import { checkOrigin, checkSource, isIncomplete, type AuditReport, type CheckResult, type PlaceData } from "@/lib/audit";
 import { extensionUrl } from "@/lib/extensionUrl";
 import Link from "next/link";
 import { PageHead, initialsOf } from "@/components/v2/ui";
@@ -582,7 +582,8 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
                 <div style={{ marginTop: -36, fontSize: 30, color: tone }}>{incomplete ? "Sem nota" : report.score}</div>
                 <span className={chip}>{label.toUpperCase()}</span>
                 {!incomplete && report.cap && <div className="lab" style={{ fontSize: 11.5, lineHeight: 1.45, marginTop: 8 }}>Nota limitada a {report.cap.max}: {report.cap.reasons.join(", ")}.</div>}
-                {!incomplete && <div className="lab" style={{ fontSize: 10.5, marginTop: 6 }}>Critério GMN, não é uma nota do Google.</div>}
+                {!incomplete && !!report.fill?.total && <div style={{ fontSize: 12, marginTop: 8 }} title={report.fill.missing.length ? `Falta: ${report.fill.missing.join(", ")}` : undefined}><b style={{ fontWeight: 500 }}>Preenchimento: {report.fill.done} de {report.fill.total}</b> itens que o Google pede</div>}
+                {!incomplete && <div className="lab" style={{ fontSize: 10.5, lineHeight: 1.45, marginTop: 6 }}>Critério GMN. Não é a &ldquo;Força do perfil&rdquo; do Google, que mede só o preenchimento e aparece apenas para o dono.</div>}
               </div>
               <div className="g">
                 <h3>Pontuação Detalhada</h3>
@@ -1247,7 +1248,9 @@ function CheckRowV2({ c }: { c: CheckResult }) {
       <span className={dot} style={c.unknown ? { background: "var(--line)", color: "var(--mut)" } : undefined}>{c.unknown ? "?" : c.status === "ok" ? "✓" : c.status === "warn" ? "!" : "×"}</span>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-          <b style={{ fontSize: 13 }}>{c.label} <small className="lab" style={{ fontSize: 10.5, fontWeight: 400 }}>{checkOrigin(c.key)}</small></b>
+          <b style={{ fontSize: 13 }}>{c.label} {checkSource(c.key)
+            ? <a className="lab" href={checkSource(c.key)} target="_blank" rel="noopener noreferrer" title="Ver na Central de Ajuda do Google" style={{ fontSize: 10.5, fontWeight: 400, textDecoration: "underline" }}>{checkOrigin(c.key)}</a>
+            : <small className="lab" style={{ fontSize: 10.5, fontWeight: 400 }}>{checkOrigin(c.key)}</small>}</b>
           {c.unknown
             ? <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.4, color: "var(--mut)" }}>não confirmado</span>
             : <span>{c.points}/{c.maxPoints}</span>}

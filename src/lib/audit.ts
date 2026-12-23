@@ -118,6 +118,8 @@ export interface AuditReport {
   priorities: string[];
   // Problemas graves que limitam a nota (critério GMN): o perfil não passa de `max`.
   cap?: { max: number; reasons: string[] };
+  /** Itens de preenchimento pedidos pelo Google: prontos e lidos. */
+  fill?: { done: number; total: number; missing: string[] };
   confirmed?: boolean; // dados confirmados na fonte oficial do Google (Places)
   competitors?: {
     keyword?: string; segmentAvg: number | null; myRank: number | null; total: number;
@@ -133,13 +135,42 @@ export function isIncomplete(place: PlaceData): boolean {
   return !(place.deepScan && place.overviewKnown && place.reviewsKnown && place.mediaKnown && place.aboutKnown);
 }
 
-/** Itens que o Google recomenda na ajuda do Perfil da Empresa. Os LIMITES de cada
- *  item (ex.: 50 avaliações) são sempre critério GMN: o Google não os publica. */
-const GOOGLE_GUIDED = new Set([
-  "category", "phone", "website", "hours", "description", "rating", "reviews", "photos", "hesp", "attrs", "verif",
-  "capa", "capaq", "logo", "vids", "posts", "resp", "negresp",
-]);
-export const checkOrigin = (key: string) => (GOOGLE_GUIDED.has(key) ? "Orientação do Google" : "Critério GMN");
+/**
+ * De onde vem cada item, conferido na Central de Ajuda do Perfil da Empresa
+ * (dez/2026). O Google NÃO publica pesos, limites nem fórmula de nota: os pontos
+ * e as faixas usadas aqui são sempre critério GMN.
+ *  - posicao: o Google liga o item à classificação/visibilidade local.
+ *  - recomenda: o Google orienta fazer, sem dizer que muda a posição.
+ */
+const help = (id: number) => `https://support.google.com/business/answer/${id}?hl=pt-BR`;
+const SOURCES: Record<string, ["posicao" | "recomenda", number]> = {
+  category: ["posicao", 7249669], endereco: ["posicao", 7091], hours: ["posicao", 7091], hesp: ["posicao", 7091],
+  attrs: ["posicao", 9049526], verif: ["posicao", 7091], reviews: ["posicao", 7091], rating: ["posicao", 7091],
+  resp: ["posicao", 7091], photos: ["posicao", 7091], fotorec: ["posicao", 10515606],
+  negresp: ["recomenda", 3474122], resprec: ["recomenda", 3474122], phone: ["recomenda", 3038177], website: ["recomenda", 3038177],
+  nome: ["recomenda", 3038177], description: ["recomenda", 3038177], cat2: ["recomenda", 7249669], capa: ["recomenda", 6103862],
+  capaq: ["recomenda", 6103862], logo: ["recomenda", 6103862], vids: ["recomenda", 6103862], fotosprop: ["recomenda", 10515606],
+  posts: ["recomenda", 7342169], social: ["recomenda", 13580646], prodserv: ["recomenda", 10515606], acoes: ["recomenda", 6218037],
+  fotos360: ["recomenda", 160464], status: ["recomenda", 15300196],
+};
+export const checkOrigin = (key: string) =>
+  !SOURCES[key] ? "Critério GMN" : SOURCES[key][0] === "posicao" ? "Google: ajuda na posição" : "Recomendado pelo Google";
+export const checkSource = (key: string): string | undefined => (SOURCES[key] ? help(SOURCES[key][1]) : undefined);
+
+/** Regras de nome do Google que dá para conferir só pelo texto. Conservador:
+ *  siglas e traços são comuns em nomes reais e não são acusados. */
+function nameIssues(name: string): string[] {
+  const out: string[] = [];
+  if (/https?:|www\.|\.com\b/i.test(name)) out.push("endereço de site");
+  if (/\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/.test(name)) out.push("telefone");
+  if (/[®™©]/.test(name)) out.push("símbolo de marca registrada");
+  if (/\b(ltda|eireli|s\/a)\b\.?/i.test(name)) out.push("termo jurídico (LTDA, EIRELI)");
+  if (/\b24\s?(h|hs|hrs|horas)\b/i.test(name)) out.push("horário de funcionamento");
+  const words = name.match(/\p{L}{5,}/gu) ?? [];
+  if (words.length >= 2 && words.every((w) => w === w.toUpperCase())) out.push("nome todo em maiúsculas");
+  return out;
+}
+const SOCIAL_SITE = /^https?:\/\/(?:[\w-]+\.)*(instagram\.com|facebook\.com|fb\.com|fb\.me|tiktok\.com|wa\.me|whatsapp\.com|linktr\.ee|bit\.ly|t\.me)(\/|$)/i;
 
 function check(
   key: string,
@@ -205,8 +236,8 @@ export function auditPlace(place: PlaceData): AuditReport {
       "phone",
       "Telefone de contato",
       hasPhone ? "ok" : "fail",
-      hasPhone ? 10 : 0,
-      10,
+      hasPhone ? 8 : 0,
+      8,
       hasPhone ? `Telefone: ${place.phone}.` : "Nenhum telefone cadastrado.",
       "Adicione um telefone para facilitar o contato direto do cliente.",
     ),
@@ -214,17 +245,28 @@ export function auditPlace(place: PlaceData): AuditReport {
 
   // Site
   const hasSite = !!place.website;
+  const socialSite = hasSite && SOCIAL_SITE.test(place.website!);
   checks.push(
     check(
       "website",
       "Site cadastrado",
-      hasSite ? "ok" : "warn",
-      hasSite ? 13 : 0,
-      13,
-      hasSite ? `Site: ${place.website}.` : "Nenhum site cadastrado.",
-      "Adicione um site (pode ser uma landing page) para ganhar autoridade e cliques.",
+      hasSite && !socialSite ? "ok" : "warn",
+      !hasSite ? 0 : socialSite ? 3 : 8,
+      8,
+      socialSite ? `O link cadastrado como site leva a uma rede social ou a outro serviço: ${place.website}.` : hasSite ? `Site: ${place.website}.` : "Nenhum site cadastrado.",
+      socialSite ? "O Google pede o site próprio da empresa, não página de rede social. Coloque as redes no campo Perfis sociais." : "Cadastre o site da própria empresa (pode ser uma página simples).",
     ),
   );
+
+  // Endereço. Quem atende em domicílio deve ocultá-lo (regra do Google), então a
+  // falta dele nunca é tratada como erro.
+  if (place.address) {
+    checks.push(check("endereco", "Endereço", "ok", 6, 6, `Endereço: ${place.address}.`, "Mantenha o endereço exato e completo."));
+  } else {
+    checks.push(unknownCheck("endereco", "Endereço ou área de atendimento",
+      "Endereço não visível. Quem atende no local do cliente deve mesmo ocultá-lo.",
+      "Informe o endereço exato ou, se atende em domicílio, a área de atendimento."));
+  }
 
   // Horários
   const hasHours = !!place.hasHours;
@@ -233,8 +275,8 @@ export function auditPlace(place: PlaceData): AuditReport {
       "hours",
       "Horário de funcionamento",
       hasHours ? "ok" : "fail",
-      hasHours ? 12 : 0,
-      12,
+      hasHours ? 10 : 0,
+      10,
       hasHours ? "Horários preenchidos." : "Sem horário de funcionamento.",
       "Preencha os horários — inclusive feriados — para aparecer melhor nas buscas.",
     ),
@@ -246,19 +288,23 @@ export function auditPlace(place: PlaceData): AuditReport {
   const hasDesc = !!(place.description && place.description.trim().length > 20);
   const descReadable = place.source === "extension" && place.aboutKnown === true;
   const descLen = place.description?.trim().length ?? 0;
-  if (hasDesc && descLen >= 250) {
-    checks.push(check("description", "Descrição da empresa", "ok", 8, 8, `Descrição preenchida (${descLen} caracteres).`,
-      "Escreva uma descrição com as palavras-chave que os clientes buscam."));
+  const descBad = hasDesc && /https?:|www\.|\d+\s?%\s?(off|de desconto)|R\$\s?\d/i.test(place.description!);
+  if (descBad && place.source === "extension") {
+    checks.push(check("description", "Descrição da empresa", "warn", 2, 6, "A descrição parece ter link, preço ou promoção, o que o Google não permite nesse campo.",
+      "Retire links, preços e promoções da descrição; use postagens de oferta para isso."));
+  } else if (hasDesc && descLen >= 250) {
+    checks.push(check("description", "Descrição da empresa", "ok", 6, 6, `Descrição preenchida (${descLen} caracteres).`,
+      "Conte o que a empresa oferece, o que a diferencia e sua história. Sem links, preços ou promoções."));
   } else if (hasDesc) {
-    checks.push(check("description", "Descrição da empresa", "warn", 5, 8, `Descrição curta (${descLen} caracteres).`,
-      "Use mais da descrição (até 750 caracteres): serviços, diferenciais, bairros atendidos e palavras-chave."));
+    checks.push(check("description", "Descrição da empresa", "warn", 4, 6, `Descrição curta (${descLen} caracteres).`,
+      "Use mais da descrição (até 750 caracteres): o que oferece, diferenciais e história da empresa."));
   } else if (descReadable) {
-    checks.push(check("description", "Descrição da empresa", "warn", 0, 8, "Descrição curta ou ausente.",
-      "Escreva uma descrição com as palavras-chave que os clientes buscam."));
+    checks.push(check("description", "Descrição da empresa", "warn", 0, 6, "Descrição curta ou ausente.",
+      "Conte o que a empresa oferece, o que a diferencia e sua história. Sem links, preços ou promoções."));
   } else {
     checks.push(unknownCheck("description", "Descrição da empresa",
       "Descrição não confirmada pela análise externa (conecte o perfil para confirmar).",
-      "Escreva uma descrição com as palavras-chave que os clientes buscam."));
+      "Conte o que a empresa oferece, o que a diferencia e sua história. Sem links, preços ou promoções."));
   }
 
   // Nota média
@@ -276,7 +322,7 @@ export function auditPlace(place: PlaceData): AuditReport {
       ratingPts,
       10,
       rating > 0 ? `Nota ${rating.toFixed(1)} de 5.` : "Sem avaliações.",
-      "Peça avaliações a clientes satisfeitos; mire em manter acima de 4,5.",
+      "Resolva as causas das reclamações e peça avaliação a todos os clientes. O Google proíbe pedir só aos satisfeitos ou oferecer brindes em troca.",
     ),
   );
 
@@ -296,7 +342,7 @@ export function auditPlace(place: PlaceData): AuditReport {
       15,
       (reviews > 0 ? `${reviews} avaliações.` : "Nenhuma avaliação.") +
         (place.topics?.length ? ` Temas mais citados: ${place.topics.slice(0, 5).map((t) => `${t.t} (${t.n})`).join(", ")}.` : ""),
-      "Crie uma rotina de pedir avaliações (link e QR code) para acumular volume.",
+      "Peça avaliação a todos os clientes por link ou QR code, sem oferecer nada em troca (regra do Google).",
     ),
   );
 
@@ -304,44 +350,46 @@ export function auditPlace(place: PlaceData): AuditReport {
   const photos = place.photoCount ?? 0;
   let photoStatus: CheckStatus = "fail";
   let photoPts = 0;
-  if (photos >= 10) { photoStatus = "ok"; photoPts = 15; }
-  else if (photos >= 3) { photoStatus = "warn"; photoPts = 9; }
-  else if (photos > 0) { photoStatus = "warn"; photoPts = 4; }
+  if (photos >= 12) { photoStatus = "ok"; photoPts = 10; }
+  else if (photos >= 3) { photoStatus = "warn"; photoPts = 6; }
+  else if (photos > 0) { photoStatus = "warn"; photoPts = 3; }
   checks.push(
     check(
       "photos",
       "Fotos do perfil",
       photoStatus,
       photoPts,
-      15,
+      10,
       photos > 0 ? `${photos}+ fotos encontradas.` : "Poucas ou nenhuma foto.",
-      "Suba fotos novas com frequência — use a ferramenta de Geotag para otimizá-las.",
+      "O Google pede pelo menos 3 fotos de cada tipo: fachada, interior, produtos e equipe ou serviço. Use fotos reais e nítidas.",
     ),
   );
 
   // Pré-análise profunda (extensão): checklist completo de ~20 itens, como o GBP.
   if (place.source === "extension") {
     const nameOk = !!place.name && place.name.length >= 2;
-    checks.push(check("nome", "Nome do negócio", nameOk ? "ok" : "fail", nameOk ? 4 : 0, 4,
-      nameOk ? place.name : "Nome não identificado.", "O nome deve ser o real da fachada, sem palavras-chave extras."));
+    const issues = nameOk ? nameIssues(place.name) : [];
+    checks.push(check("nome", "Nome do negócio", !nameOk ? "fail" : issues.length ? "warn" : "ok", nameOk && !issues.length ? 4 : 0, 4,
+      !nameOk ? "Nome não identificado." : issues.length ? `"${place.name}": confira ${issues.join(", ")}. O Google não aceita isso no nome; símbolos e termos jurídicos, só com prova na fachada.` : place.name,
+      "Use o nome real da fachada, sem extras. Informação indevida no nome pode levar à suspensão do perfil."));
 
     // Categorias secundárias: a ficha pública quase nunca mostra. Só confirmamos
     // PRESENÇA; ausência vira "não confirmado" (não cravamos "sem categorias").
     const sec = place.secondaryCount ?? 0;
     if (sec >= 1) {
-      checks.push(check("cat2", "Categorias secundárias", "ok", 5, 5, `${sec} categoria(s) secundária(s).`,
-        "Adicione todas as categorias que descrevem seus serviços."));
+      checks.push(check("cat2", "Categorias secundárias", "ok", 2, 2, `${sec} categoria(s) secundária(s).`,
+        "Use o menor número de categorias que descreva o negócio, e as mais específicas (orientação do Google)."));
     } else {
       checks.push(unknownCheck("cat2", "Categorias secundárias",
         "Não aparecem na ficha pública — não confirmado pela análise externa.",
-        "Adicione todas as categorias que descrevem seus serviços."));
+        "Use o menor número de categorias que descreva o negócio, e as mais específicas (orientação do Google)."));
     }
 
     if (place.hasSpecialHours === true) {
-      checks.push(check("hesp", "Horário especial (feriados)", "ok", 3, 3, "Horário especial configurado.",
+      checks.push(check("hesp", "Horário especial (feriados)", "ok", 4, 4, "Horário especial configurado.",
         "Configure horários de feriados para não frustrar o cliente."));
     } else if (place.hasSpecialHours === false) {
-      checks.push(check("hesp", "Horário especial (feriados)", "warn", 0, 3,
+      checks.push(check("hesp", "Horário especial (feriados)", "warn", 0, 4,
         "O Google avisa que \"os horários podem ser diferentes\": o horário de feriado não foi confirmado pelo proprietário.",
         "Confirme os horários de feriados no perfil para o Google parar de exibir o aviso de incerteza."));
     } else {
@@ -355,10 +403,10 @@ export function auditPlace(place: PlaceData): AuditReport {
     // Zero atributos pode ser falha de leitura: só pontua quando leu algum.
     if (place.deepScan && place.aboutKnown && attrs >= 1) {
       const st: CheckStatus = attrs >= 8 ? "ok" : attrs >= 1 ? "warn" : "fail";
-      checks.push(check("attrs", "Atributos / opções de serviço", st, attrs >= 8 ? 5 : attrs >= 3 ? 3 : attrs >= 1 ? 2 : 0, 5,
+      checks.push(check("attrs", "Atributos / opções de serviço", st, attrs >= 8 ? 6 : attrs >= 3 ? 4 : 2, 6,
         attrs ? `${attrs} atributo(s) na aba Sobre.` : "Nenhum atributo preenchido na aba Sobre.", attrTip));
     } else if (attrs >= 1) {
-      checks.push(check("attrs", "Atributos / opções de serviço", attrs >= 3 ? "ok" : "warn", attrs >= 3 ? 5 : 2, 5,
+      checks.push(check("attrs", "Atributos / opções de serviço", attrs >= 3 ? "ok" : "warn", attrs >= 3 ? 6 : 2, 6,
         `${attrs} atributo(s).`, attrTip));
     } else {
       checks.push(unknownCheck("attrs", "Atributos / opções de serviço",
@@ -369,11 +417,11 @@ export function auditPlace(place: PlaceData): AuditReport {
     // Verificado: a ficha pública não tem selo de "verificado". O único sinal é o
     // aviso "Reivindicar" (= NÃO verificado). Sem ele, não dá para confirmar.
     if (place.verified === false) {
-      checks.push(check("verif", "Perfil verificado", "fail", 0, 6,
+      checks.push(check("verif", "Perfil verificado", "fail", 0, 10,
         "Aviso de 'reivindicar' visível: perfil não reivindicado.",
         "Verifique o perfil pelo painel do Google para liberar todos os recursos."));
     } else if (place.verified === true) {
-      checks.push(check("verif", "Perfil verificado", "ok", 6, 6, "Perfil verificado.",
+      checks.push(check("verif", "Perfil verificado", "ok", 10, 10, "Perfil verificado.",
         "Verifique o perfil pelo painel do Google para liberar todos os recursos."));
     } else {
       checks.push(unknownCheck("verif", "Perfil verificado",
@@ -424,9 +472,6 @@ export function auditPlace(place: PlaceData): AuditReport {
       checks.push(unknownCheck("logo", "Logo", "Não confirmado pela análise externa.",
         "Adicione o logo da marca ao perfil."));
     }
-    checks.push(check("fvar", "Variedade de fotos", photos >= 8 ? "ok" : photos >= 3 ? "warn" : "fail", photos >= 8 ? 5 : photos >= 3 ? 3 : 0, 5,
-      `${photos} foto(s).`, "Suba fotos de fachada, interior, produtos e equipe."));
-
     // Vídeos / 360°: confiáveis só se a aba de Mídia foi lida.
     const videos = place.videoCount ?? 0;
     if (videos >= 1) {
@@ -439,16 +484,17 @@ export function auditPlace(place: PlaceData): AuditReport {
 
     const posts = place.postsCount ?? 0;
     const lp = place.lastPostDays;
-    const postTip = "Poste novidades/ofertas toda semana para manter o perfil ativo.";
+    const postTip = "Publique novidades, ofertas e eventos com regularidade. O Google arquiva postagens com mais de 6 meses.";
     if (posts >= 1 && typeof lp === "number") {
-      const st: CheckStatus = lp <= 7 ? "ok" : lp <= 90 ? "warn" : "fail";
-      checks.push(check("posts", "Postagens recentes", st, lp <= 7 ? 8 : lp <= 30 ? 5 : lp <= 90 ? 2 : 0, 8,
+      // O Google não define frequência; só diz que arquiva postagens após 6 meses.
+      const st: CheckStatus = lp <= 30 ? "ok" : lp <= 180 ? "warn" : "fail";
+      checks.push(check("posts", "Postagens recentes", st, lp <= 30 ? 6 : lp <= 90 ? 4 : lp <= 180 ? 2 : 0, 6,
         `${posts} postagem(ns) · a última há ${lp === 0 ? "menos de 1 dia" : `${lp} dia(s)`}${lp > 30 ? " (sem novidades no último mês)" : ""}.`, postTip));
     } else if (posts >= 1) {
       // Existe postagem, mas sem data não dá para dizer que é recente.
       checks.push(unknownCheck("posts", "Postagens recentes", `${posts} postagem(ns), mas a data não pôde ser confirmada.`, postTip));
     } else if (place.postsKnown) {
-      checks.push(check("posts", "Postagens recentes", "fail", 0, 8, "Nenhuma postagem visível na ficha do Google Maps.", postTip));
+      checks.push(check("posts", "Postagens recentes", "fail", 0, 6, "Nenhuma postagem visível na ficha do Google Maps.", postTip));
     } else {
       checks.push(unknownCheck("posts", "Postagens recentes", "Não confirmado pela análise externa.", postTip));
     }
@@ -456,11 +502,11 @@ export function auditPlace(place: PlaceData): AuditReport {
     // Última imagem. O Google só informa mês e ano. Data antiga só vira problema
     // se veio da aba "Mais recentes"; senão pode existir foto mais nova.
     const age = photoAge(place.lastPhotoAt);
-    const photoTip = "Publique fotos novas todo mês (produtos, equipe, ambiente).";
+    const photoTip = "O Google recomenda adicionar fotos e vídeos regularmente para melhorar a posição na busca. Publique fotos novas todo mês.";
     if (age != null && (place.lastPhotoExact || age <= 1)) {
       const st: CheckStatus = age <= 1 ? "ok" : age <= 3 ? "warn" : "fail";
       const own = place.lastOwnerPhotoAt && place.lastOwnerPhotoAt !== place.lastPhotoAt ? ` Entre as fotos da empresa que abrimos, a mais nova é de ${monthLabel(place.lastOwnerPhotoAt)}.` : "";
-      checks.push(check("fotorec", "Última foto publicada", st, age <= 1 ? 8 : age <= 3 ? 4 : 0, 8,
+      checks.push(check("fotorec", "Última foto publicada", st, age <= 1 ? 10 : age <= 3 ? 5 : 0, 10,
         `A foto mais nova que vimos (da empresa ou de clientes) é de ${monthLabel(place.lastPhotoAt!)}.${own}`, photoTip));
     } else {
       checks.push(unknownCheck("fotorec", "Última foto publicada", age != null
@@ -471,34 +517,23 @@ export function auditPlace(place: PlaceData): AuditReport {
     if (place.photos360 === true) {
       checks.push(check("fotos360", "Fotos 360°", "ok", 2, 2, "Tem foto(s) 360°.",
         "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
-    } else if (place.mediaKnown && !place.photos360Unsure) {
-      // A galeria foi lida e não há aba "360°"/"Tour virtual" (só "Vista de rua",
-      // que existe para quase toda ficha): conta como ausência real.
-      checks.push(check("fotos360", "Fotos 360°", "warn", 0, 2, "Sem fotos 360° (tour virtual).",
-        "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
     } else {
-      checks.push(unknownCheck("fotos360", "Fotos 360°", "Não confirmado pela análise externa.",
+      checks.push(unknownCheck("fotos360", "Fotos 360°", "Opcional: não confirmado e não conta na nota.",
         "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
     }
 
-    // Q&A: confiável só se a aba de Perguntas foi aberta.
-    const qa = place.qaCount ?? 0;
-    if (place.qaKnown) {
-      const ans = place.qaAnswered ?? 0;
-      const qaOk = qa > 0 && ans > 0;
-      checks.push(check("qa", "Perguntas e respostas", qaOk ? "ok" : "warn", qaOk ? 4 : 0, 4,
-        qa > 0 ? `${ans}/${qa} respondidas.` : "Sem perguntas e respostas.",
-        "Crie e responda perguntas frequentes no perfil."));
-    } else {
-      checks.push(unknownCheck("qa", "Perguntas e respostas", "Não confirmado pela análise externa.",
-        "Crie e responda perguntas frequentes no perfil."));
+    // Perguntas e respostas: o Google só oferece em algumas categorias e regiões e
+    // desligou a API em nov/2025. Mostramos se existir; a falta não é problema.
+    if ((place.qaCount ?? 0) > 0) {
+      checks.push(unknownCheck("qa", "Perguntas e respostas", `${place.qaCount} pergunta(s) na ficha. Não conta na nota.`,
+        "Responda as perguntas dos clientes."));
     }
 
     if (place.reviewsSampled && place.reviewsSampled > 0) {
       const rep = place.reviewReplies ?? 0;
       const rate = rep / place.reviewsSampled;
-      checks.push(check("resp", "Respostas às avaliações", rate >= 0.7 ? "ok" : rate > 0 ? "warn" : "fail", rate >= 0.7 ? 5 : rate > 0 ? 2 : 0, 5,
-        `${rep} de ${place.reviewsSampled} avaliações recentes respondidas pelo proprietário.`,
+      checks.push(check("resp", "Respostas às avaliações", rate >= 0.7 ? "ok" : rate > 0 ? "warn" : "fail", rate >= 0.7 ? 6 : rate > 0 ? 3 : 0, 6,
+        `${rep} de ${place.reviewsSampled} avaliações lidas têm resposta do proprietário.`,
         "Responda as avaliações (boas e ruins) — mostra cuidado e melhora a reputação."));
     }
   }
@@ -510,7 +545,7 @@ export function auditPlace(place: PlaceData): AuditReport {
     if (place.reviewsKnown && negT > 0) {
       const negR = place.negReplied ?? 0;
       const st: CheckStatus = negR === negT ? "ok" : negR > 0 ? "warn" : "fail";
-      checks.push(check("negresp", "Respostas às avaliações negativas", st, negR === negT ? 5 : negR > 0 ? 2 : 0, 5,
+      checks.push(check("negresp", "Respostas às avaliações negativas", st, negR === negT ? 4 : negR > 0 ? 2 : 0, 4,
         `${negR} de ${negT} avaliações de 1 a 3 estrelas lidas têm resposta do proprietário.`,
         "Responda TODAS as avaliações negativas com educação e solução — quem lê decide por elas."));
     }
@@ -534,7 +569,7 @@ export function auditPlace(place: PlaceData): AuditReport {
     if (typeof place.lastReviewDays === "number") {
       const d = place.lastReviewDays;
       const st: CheckStatus = d <= 30 ? "ok" : d <= 90 ? "warn" : "fail";
-      checks.push(check("recentes", "Avaliações recentes", st, d <= 30 ? 8 : d <= 90 ? 4 : 0, 8,
+      checks.push(check("recentes", "Avaliações recentes", st, d <= 30 ? 5 : d <= 90 ? 2 : 0, 5,
         d <= 1 ? "A avaliação mais recente é de hoje ou ontem." : `A avaliação mais recente é de ${d} dias atrás.`,
         "Avaliações novas mostram que o negócio está ativo: peça avaliação a cada atendimento."));
     }
@@ -545,7 +580,7 @@ export function auditPlace(place: PlaceData): AuditReport {
       const covers = (place.reviewsCoverDays ?? 0) >= 90 || place.reviewsComplete === true;
       if (n >= 6 || covers) {
         const st: CheckStatus = n >= 6 ? "ok" : n >= 1 ? "warn" : "fail";
-        checks.push(check("ritmo", "Ritmo de novas avaliações", st, n >= 6 ? 4 : n >= 1 ? 2 : 0, 4,
+        checks.push(check("ritmo", "Ritmo de novas avaliações", st, n >= 6 ? 3 : n >= 1 ? 1 : 0, 3,
           `${n}${covers ? "" : "+"} avaliação(ões) nos últimos 90 dias.`,
           "Mantenha um fluxo constante (2 ou mais por mês) com link/QR code de avaliação."));
       }
@@ -557,14 +592,15 @@ export function auditPlace(place: PlaceData): AuditReport {
       const st: CheckStatus = pct <= 5 ? "ok" : pct <= 12 ? "warn" : "fail";
       checks.push(check("dist", "Avaliações de 1 e 2 estrelas", st, pct <= 5 ? 4 : pct <= 12 ? 2 : 0, 4,
         `${pct}% das avaliações são de 1 ou 2 estrelas.`,
-        "Trate as causas das reclamações e peça avaliação aos clientes satisfeitos para diluir as negativas."));
+        "Trate as causas das reclamações, responda com solução e peça avaliação a todos os clientes, sem escolher só os satisfeitos (regra do Google)."));
     }
 
     if (place.overviewKnown) {
       const acts = place.actions ?? [];
-      checks.push(check("acoes", "Botões de ação (agendar, reservar, cardápio, pedido)", acts.length ? "ok" : "warn", acts.length ? 3 : 0, 3,
-        acts.length ? `Disponível: ${acts.slice(0, 4).join(", ")}.` : "Nenhum botão de ação na ficha.",
-        "Ative os links de agendamento/reserva/cardápio/pedido no perfil (quando a sua categoria permitir)."));
+      const actTip = "Se a sua categoria permitir, ative os links de agendamento, reserva, cardápio ou pedido.";
+      checks.push(acts.length
+        ? check("acoes", "Botões de ação (agendar, reservar, cardápio, pedido)", "ok", 3, 3, `Disponível: ${acts.slice(0, 4).join(", ")}.`, actTip)
+        : unknownCheck("acoes", "Botões de ação (agendar, reservar, cardápio, pedido)", "Nenhum na ficha. O Google só libera para algumas categorias, então não conta na nota.", actTip));
 
       const soc = place.social ?? [];
       checks.push(check("social", "Redes sociais vinculadas", soc.length ? "ok" : "warn", soc.length ? 2 : 0, 2,
@@ -609,7 +645,7 @@ export function auditPlace(place: PlaceData): AuditReport {
   const pAge = photoAge(place.lastPhotoAt);
   const stale = (place.deepScan ? [
     [(place.lastReviewDays ?? 0) > 90, "sem avaliação nova há mais de 90 dias"],
-    [place.postsKnown === true && (!place.postsCount || (place.lastPostDays ?? 0) > 90), "sem postagem recente"],
+    [place.postsKnown === true && (!place.postsCount || (place.lastPostDays ?? 0) > 180), "sem postagem ativa"],
     [place.lastPhotoExact === true && pAge != null && pAge > 3, "sem foto nova há mais de 3 meses"],
     [((place.reviewsSampled ?? 0) >= 5 && (place.reviewReplies ?? 0) === 0) || ((place.lastReplyDays ?? 0) > 90 && (place.pendingReviews ?? 0) > 0), "avaliações sem resposta"],
   ] as [boolean, string][] : []).filter(([on]) => on).map(([, why]) => why);
@@ -619,7 +655,6 @@ export function auditPlace(place: PlaceData): AuditReport {
     [place.businessStatus === "CLOSED_PERMANENTLY", 40, "perfil marcado como fechado"],
     [place.verified === false, 49, "perfil não reivindicado"],
     [rating > 0 && rating < 3.5, 49, "nota média abaixo de 3,5"],
-    [!hasSite, 74, "sem site"],
     [rating >= 3.5 && rating < 4, 74, "nota média abaixo de 4,0"],
     [(place.reviewsSampled ?? 0) >= 5 && (place.reviewReplies ?? 0) === 0, 74, "nenhuma avaliação respondida"],
     [reviews === 0, 49, "sem avaliações"],
@@ -629,11 +664,18 @@ export function auditPlace(place: PlaceData): AuditReport {
   const score = Math.min(base, max);
   const cap = base > max ? { max, reasons: hit.filter(([, m]) => m === max).map(([, , why]) => why) } : undefined;
 
+  // Preenchimento: o que o Google pede para completar o perfil, só com o que deu
+  // para ler. É a contagem mais próxima da "Força do perfil", que só o dono vê e
+  // cuja porcentagem o Google não explica. Não mede qualidade nem posição.
+  const asked = ["category", "endereco", "hours", "hesp", "phone", "website", "description", "attrs", "capa", "logo", "photos", "vids", "posts"];
+  const read = checks.filter((c) => asked.includes(c.key) && !c.unknown);
+  const fill = { done: read.filter((c) => c.points > 0).length, total: read.length, missing: read.filter((c) => c.points === 0).map((c) => c.label) };
+
   const strengths = checks.filter((c) => c.status === "ok" && !c.unknown).map((c) => c.label);
   const priorities = checks
     .filter((c) => c.status !== "ok" && !c.unknown)
     .sort((a, b) => (b.maxPoints - b.points) - (a.maxPoints - a.points))
     .map((c) => c.tip);
 
-  return { place, score, cap, checks, strengths, priorities };
+  return { place, score, cap, fill, checks, strengths, priorities };
 }

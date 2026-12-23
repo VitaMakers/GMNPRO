@@ -55,7 +55,7 @@ const SECTIONS: { key: SecKey; label: string; editable?: string; subs: { key: st
   ] },
   { key: "resumoExec", label: "📝 Resumo executivo (você escreve)", editable: "Escreva uma abertura: o panorama do mês para o cliente…", subs: [] },
   { key: "capa", label: "🏢 Ficha da empresa", subs: [] },
-  { key: "forca", label: "💪 Força do perfil", subs: [
+  { key: "forca", label: "💪 Nota do perfil (GMN)", subs: [
     { key: "anel", label: "Nota (anel %)" },
     { key: "resumo", label: "Resumo (bons / a melhorar / faltando)" },
   ] },
@@ -422,7 +422,7 @@ export default function RelatorioBuilder({ locations, initialBranding, share, v2
           )}
 
           {!loading && sec.forca && (
-            <Sec color={color} title="Força do perfil">
+            <Sec color={color} title="Nota do perfil (GMN)">
               {strength?.score != null ? (
                 <div className="flex items-center gap-4">
                   {sOn("forca", "anel") && <Ring score={strength.score} color={color} />}
