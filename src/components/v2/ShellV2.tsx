@@ -219,7 +219,7 @@ export default function ShellV2({
       </svg>
       <div className="bgx" />
       <div className="shell">
-        <nav className={`rail${prefs.open ? " open" : ""}`} aria-label="Menu principal">
+        <nav className={`rail${prefs.open ? " open" : ""}${isAdmin ? " big" : ""}`} aria-label="Menu principal">
           <div
             className="rlogo"
             title={prefs.open ? "Recolher menu" : "Abrir menu"}

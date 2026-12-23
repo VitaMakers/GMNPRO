@@ -110,6 +110,12 @@
 .v2 .rail.min{width:52px}
 .v2 .rail.min .nv span,.v2 .rail.min .grp,.v2 .rail.min .bn{display:none}
 .v2 .rail.min .nv{justify-content:center;padding:9px 0}
+/* Prévia só para o admin: menu lateral maior/mais legível (classe "big"). */
+.v2 .rail.big:not(.min){width:228px;padding:16px 11px}
+.v2 .rail.big .brand{font-size:15px}
+.v2 .rail.big .grp{font-size:10.5px}
+.v2 .rail.big .nv{font-size:13.5px;padding:9px 11px;gap:11px}
+.v2 .rail.big .nv svg{width:18px;height:18px}
 .v2 .brand{display:flex;align-items:center;gap:9px;color:#fff;font-weight:600;font-size:15px;padding:2px 6px 12px;cursor:pointer}
 .v2 .brand .lg{flex:none}
 .v2 .grp{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);padding:12px 8px 4px}
