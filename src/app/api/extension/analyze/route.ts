@@ -45,6 +45,14 @@ export async function POST(request: Request) {
     claimPromptSeen: prof.claimPromptSeen,
     reviewsKnown: prof.reviewsKnown, mediaKnown: prof.mediaKnown, postsKnown: prof.postsKnown,
     qaKnown: prof.qaKnown, aboutKnown: prof.aboutKnown,
+    // Análise profunda (extensão v6): Busca + Maps aba por aba.
+    deepScan: prof.deepScan, fromSearch: prof.fromSearch, overviewKnown: prof.overviewKnown,
+    weekdayDescriptions: prof.weekdayDescriptions, ratingDist: prof.ratingDist, negativeShare: prof.negativeShare,
+    lastReviewDays: prof.lastReviewDays, reviews90d: prof.reviews90d, reviewsCoverDays: prof.reviewsCoverDays,
+    reviewsComplete: prof.reviewsComplete, negTotal: prof.negTotal, negReplied: prof.negReplied, topics: prof.topics,
+    ownerPhotos: prof.ownerPhotos, lastPostDays: prof.lastPostDays, actions: prof.actions, social: prof.social,
+    productsSections: prof.productsSections, attributes: prof.attributes, popularTimes: prof.popularTimes,
+    priceRange: prof.priceRange,
   };
   // Se for um cliente conectado do usuário, usa capa/logo/fotos REAIS do Google.
   await enrichWithRealData(place, user.id);
@@ -52,7 +60,7 @@ export async function POST(request: Request) {
 
   const { data: saved } = await supabase
     .from("extension_scans")
-    .insert({ user_id: user.id, name: prof.name, report, raw: { parsed: prof, textSnippet: (body.text ?? "").slice(0, 4000) } })
+    .insert({ user_id: user.id, name: prof.name, report, raw: { parsed: prof, textSnippet: (body.text ?? "").slice(0, 4000), deepSteps: body.deep?.steps ?? null, deepVersion: body.deep?.v ?? null } })
     .select("id")
     .maybeSingle();
 

@@ -44,7 +44,7 @@ export default function ExtensaoPage() {
           </ol>
           <div className="mt-5 rounded-xl border border-brand/30 bg-brand/5 p-4 text-sm">
             <p className="font-medium">Como usar</p>
-            <p className="mt-1 text-muted">Abra a ficha de uma empresa no Google Maps → clique no ícone da extensão → <strong>Analisar este perfil</strong>. A pré-análise completa abre aqui no GMN Profile.</p>
+            <p className="mt-1 text-muted">Pesquise a empresa no Google (ou abra a ficha no Google Maps) → clique no botão verde <strong>Pré-análise GMN</strong>. A extensão faz uma <strong>análise profunda</strong>: lê o painel da Busca, abre a mesma empresa no Maps, entra em cada aba (avaliações, atualizações, sobre, fotos), rola até o fim e só então envia. Leva de 1 a 3 minutos — acompanhe o progresso no canto da tela e não feche a aba.</p>
           </div>
         </div>
       </main>
