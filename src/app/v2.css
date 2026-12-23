@@ -106,15 +106,15 @@
 .v2 .sec{font-size:22px;font-weight:500;margin:22px 0 2px}
 .v2 .secs{font-size:11px;color:var(--mut);margin-bottom:12px}
 .v2 .shell{max-width:1340px}
-.v2 .rail{width:200px;height:calc(100vh - 32px);padding:14px 10px;align-items:stretch;gap:2px;overflow:auto;transition:width .2s}
+.v2 .rail{width:228px;height:calc(100vh - 32px);padding:16px 11px;align-items:stretch;gap:2px;overflow:auto;transition:width .2s}
 .v2 .rail.min{width:52px}
 .v2 .rail.min .nv span,.v2 .rail.min .grp,.v2 .rail.min .bn{display:none}
 .v2 .rail.min .nv{justify-content:center;padding:9px 0}
-.v2 .brand{display:flex;align-items:center;gap:9px;color:#fff;font-weight:600;font-size:14px;padding:2px 6px 12px;cursor:pointer}
+.v2 .brand{display:flex;align-items:center;gap:9px;color:#fff;font-weight:600;font-size:15px;padding:2px 6px 12px;cursor:pointer}
 .v2 .brand .lg{flex:none}
-.v2 .grp{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);padding:12px 8px 4px}
-.v2 .nv{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.72);font-size:12.5px;padding:8px 9px;border-radius:12px;cursor:pointer;border:0;background:none;font-family:inherit;text-align:left;width:100%}
-.v2 .nv svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.v2 .grp{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);padding:12px 8px 4px}
+.v2 .nv{display:flex;align-items:center;gap:11px;color:rgba(255,255,255,.72);font-size:13.5px;padding:9px 11px;border-radius:12px;cursor:pointer;border:0;background:none;font-family:inherit;text-align:left;width:100%}
+.v2 .nv svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .v2 .nv:hover{background:rgba(255,255,255,.08);color:#fff}
 .v2 .nv.on{background:var(--bright);color:#062a33;font-weight:600}
 .v2 .ph{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 0 14px;gap:12px;flex-wrap:wrap}
