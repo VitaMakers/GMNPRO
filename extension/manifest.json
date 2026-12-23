@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GMN Profile — Pré-análise",
-  "version": "5.4.0",
+  "version": "5.5.0",
   "description": "Análise profunda de perfis do Google: lê a Busca e o Maps, abre cada aba, rola até o fim e envia os dados ao GMN Profile.",
   "permissions": [
     "activeTab",

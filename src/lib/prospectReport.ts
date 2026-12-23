@@ -62,7 +62,7 @@ export function buildProspectSnapshot(report: AuditReport, competitors: Competit
   return {
     kind: "prospect", title: name, sections, checks, partial: isPartial(report),
     score: has("nota") ? num(report.score) : undefined,
-    capReasons: has("nota") && Array.isArray(report.cap?.reasons) ? report.cap.reasons.slice(0, 7).map((r) => String(r).slice(0, 80)) : undefined,
+    capReasons: has("nota") && Array.isArray(report.cap?.reasons) ? report.cap.reasons.slice(0, 7).map((r) => String(r).slice(0, 200)) : undefined,
     photoUrl: url(p.photoUrl),
     place: has("perfil")
       ? {

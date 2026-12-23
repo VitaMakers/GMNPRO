@@ -47,6 +47,8 @@ export interface DeepScan {
   posts?: { opened?: boolean; count?: number; lastDays?: number | null };
   about?: { groups?: { h: string; items: string[] }[]; description?: string } | null;
   media?: { total?: number; owner?: number; videos?: number; chips?: string[]; has360?: boolean; none?: boolean } | null;
+  /** Data (mês/ano) da foto mais nova vista. exact = lida na aba "Mais recentes". */
+  photo?: { latest?: { y: number; m: number } | null; owner?: { y: number; m: number } | null; exact?: boolean };
 }
 export interface SearchScan {
   name?: string; website?: string; category?: string; address?: string; phone?: string;
@@ -80,6 +82,8 @@ export interface ParsedProfile {
   overviewKnown?: boolean; popularTimes?: boolean; priceRange?: string; plusCode?: string;
   hasCover?: boolean; coverW?: number; coverH?: number; coverStreetview?: boolean;
   coverUrl?: string; logoUrl?: string; logoW?: number;
+  lastPhotoAt?: string; lastPhotoExact?: boolean; lastOwnerPhotoAt?: string;
+  lastReplyDays?: number; pendingReviews?: number;
 }
 
 export function parseScrape(x: ExtScrape): ParsedProfile {
@@ -289,6 +293,13 @@ function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
       out.reviewsCoverDays = Math.max(...ages);
       out.reviews90d = ages.filter((a) => a <= 90).length;
     }
+    // Última resposta do dono e quantas avaliações mais novas ficaram sem resposta.
+    const replies = items.map((i) => i.replyD).filter((v): v is number => typeof v === "number");
+    if (replies.length) {
+      const last = Math.min(...replies);
+      out.lastReplyDays = last;
+      out.pendingReviews = items.filter((i) => !i.reply && typeof i.d === "number" && i.d < last).length;
+    }
     const lens = items.map((i) => i.len).filter((v) => v > 0);
     out.avgReviewLen = lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 0;
     out.reviewsWithPhotos = items.filter((i) => i.photos > 0).length;
@@ -323,6 +334,15 @@ function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
     out.attributes = positive.slice(0, 30);
     if (ab.description && ab.description.length > (out.description?.length ?? 0)) out.description = ab.description.slice(0, 1000);
   }
+  const ym = (v?: { y: number; m: number } | null) => {
+    const now = new Date();
+    if (!v || !Number.isInteger(v.y) || !Number.isInteger(v.m) || v.m < 1 || v.m > 12 || v.y < 2005) return undefined;
+    // +1 mês de folga: o servidor roda em UTC.
+    return v.y * 12 + v.m > now.getUTCFullYear() * 12 + now.getUTCMonth() + 2 ? undefined : `${v.y}-${String(v.m).padStart(2, "0")}`;
+  };
+  out.lastPhotoAt = ym(d?.photo?.latest);
+  out.lastOwnerPhotoAt = ym(d?.photo?.owner);
+  out.lastPhotoExact = !!out.lastPhotoAt && d?.photo?.exact === true;
   const m = d?.media;
   if (m?.none) {
     // Sem galeria: só afirma "sem fotos" se logado e sem foto de destaque.

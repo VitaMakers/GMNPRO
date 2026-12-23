@@ -54,6 +54,8 @@ export async function POST(request: Request) {
     ownerPhotos: prof.ownerPhotos, lastPostDays: prof.lastPostDays, actions: prof.actions, social: prof.social,
     productsSections: prof.productsSections, attributes: prof.attributes, popularTimes: prof.popularTimes,
     priceRange: prof.priceRange,
+    lastPhotoAt: prof.lastPhotoAt, lastPhotoExact: prof.lastPhotoExact, lastOwnerPhotoAt: prof.lastOwnerPhotoAt,
+    lastReplyDays: prof.lastReplyDays, pendingReviews: prof.pendingReviews,
     videosUnsure: prof.videosUnsure, photos360Unsure: prof.photos360Unsure,
     hasCover: prof.hasCover, coverW: prof.coverW, coverH: prof.coverH, coverStreetview: prof.coverStreetview, logoW: prof.logoW,
   };

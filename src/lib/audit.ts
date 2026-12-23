@@ -83,6 +83,13 @@ export interface PlaceData {
   // A galeria foi lida, mas estes itens não puderam ser distinguidos com segurança.
   videosUnsure?: boolean;
   photos360Unsure?: boolean;
+  /** "AAAA-MM" da foto mais nova vista; exact = lida na aba "Mais recentes". */
+  lastPhotoAt?: string;
+  lastPhotoExact?: boolean;
+  lastOwnerPhotoAt?: string;
+  lastReplyDays?: number;
+  /** Avaliações sem resposta mais novas que a última resposta do proprietário. */
+  pendingReviews?: number;
   coverW?: number;
   coverH?: number;
   coverStreetview?: boolean;
@@ -146,6 +153,15 @@ function check(
 ): CheckResult {
   return { key, label, status, points, maxPoints, detail, tip, unknown };
 }
+
+/** Meses completos desde "AAAA-MM" (o Google não mostra o dia). */
+function photoAge(at?: string): number | null {
+  const m = at?.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return null;
+  const now = new Date();
+  return Math.max(0, now.getUTCFullYear() * 12 + now.getUTCMonth() + 1 - (+m[1] * 12 + +m[2]));
+}
+const monthLabel = (at: string) => `${at.slice(5)}/${at.slice(0, 4)}`;
 
 /** Item "não confirmado": a análise externa não consegue verificar. Fica neutro
  *  (status de aviso) e é EXCLUÍDO da nota — nem soma nem penaliza. */
@@ -423,21 +439,33 @@ export function auditPlace(place: PlaceData): AuditReport {
 
     const posts = place.postsCount ?? 0;
     const lp = place.lastPostDays;
+    const postTip = "Poste novidades/ofertas toda semana para manter o perfil ativo.";
     if (posts >= 1 && typeof lp === "number") {
-      const st: CheckStatus = lp <= 7 ? "ok" : "warn";
-      checks.push(check("posts", "Postagens recentes", st, lp <= 7 ? 6 : lp <= 30 ? 4 : 1, 6,
-        `${posts} postagem(ns) · a última há ${lp === 0 ? "menos de 1 dia" : `${lp} dia(s)`}${lp > 30 ? " (perfil parado)" : ""}.`,
-        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+      const st: CheckStatus = lp <= 7 ? "ok" : lp <= 90 ? "warn" : "fail";
+      checks.push(check("posts", "Postagens recentes", st, lp <= 7 ? 8 : lp <= 30 ? 5 : lp <= 90 ? 2 : 0, 8,
+        `${posts} postagem(ns) · a última há ${lp === 0 ? "menos de 1 dia" : `${lp} dia(s)`}${lp > 30 ? " (sem novidades no último mês)" : ""}.`, postTip));
     } else if (posts >= 1) {
-      checks.push(check("posts", "Postagens recentes", "ok", 6, 6,
-        `${posts} postagem(ns)${place.lastPost ? ` · última ${place.lastPost}` : ""}.`,
-        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+      // Existe postagem, mas sem data não dá para dizer que é recente.
+      checks.push(unknownCheck("posts", "Postagens recentes", `${posts} postagem(ns), mas a data não pôde ser confirmada.`, postTip));
     } else if (place.postsKnown) {
-      checks.push(check("posts", "Postagens recentes", "warn", 0, 6, "Nenhuma postagem visível na ficha do Google Maps.",
-        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+      checks.push(check("posts", "Postagens recentes", "fail", 0, 8, "Nenhuma postagem visível na ficha do Google Maps.", postTip));
     } else {
-      checks.push(unknownCheck("posts", "Postagens recentes", "Não confirmado pela análise externa.",
-        "Poste novidades/ofertas toda semana para manter o perfil ativo."));
+      checks.push(unknownCheck("posts", "Postagens recentes", "Não confirmado pela análise externa.", postTip));
+    }
+
+    // Última imagem. O Google só informa mês e ano. Data antiga só vira problema
+    // se veio da aba "Mais recentes"; senão pode existir foto mais nova.
+    const age = photoAge(place.lastPhotoAt);
+    const photoTip = "Publique fotos novas todo mês (produtos, equipe, ambiente).";
+    if (age != null && (place.lastPhotoExact || age <= 1)) {
+      const st: CheckStatus = age <= 1 ? "ok" : age <= 3 ? "warn" : "fail";
+      const own = place.lastOwnerPhotoAt && place.lastOwnerPhotoAt !== place.lastPhotoAt ? ` Entre as fotos da empresa que abrimos, a mais nova é de ${monthLabel(place.lastOwnerPhotoAt)}.` : "";
+      checks.push(check("fotorec", "Última foto publicada", st, age <= 1 ? 8 : age <= 3 ? 4 : 0, 8,
+        `A foto mais nova que vimos (da empresa ou de clientes) é de ${monthLabel(place.lastPhotoAt!)}.${own}`, photoTip));
+    } else {
+      checks.push(unknownCheck("fotorec", "Última foto publicada", age != null
+        ? `Vimos foto de ${monthLabel(place.lastPhotoAt!)}, mas pode haver mais nova: data da última não confirmada.`
+        : "A data da última foto não pôde ser confirmada.", photoTip));
     }
 
     if (place.photos360 === true) {
@@ -487,13 +515,28 @@ export function auditPlace(place: PlaceData): AuditReport {
         "Responda TODAS as avaliações negativas com educação e solução — quem lê decide por elas."));
     }
 
+    // Última resposta do proprietário. Resposta antiga só é problema se há
+    // avaliação mais nova esperando resposta.
+    const replyTip = "Responda cada nova avaliação em poucos dias.";
+    const noReply = place.reviewsKnown && (place.reviewsSampled ?? 0) > 0 && (place.reviewReplies ?? 0) === 0;
+    if (noReply) {
+      checks.push(check("resprec", "Última resposta a avaliações", "fail", 0, 5,
+        `Nenhuma resposta do proprietário nas ${place.reviewsSampled} avaliações lidas.`, replyTip));
+    } else if (typeof place.lastReplyDays === "number") {
+      const d = place.lastReplyDays, wait = place.pendingReviews ?? 0;
+      const st: CheckStatus = d <= 30 || !wait ? "ok" : d <= 90 ? "warn" : "fail";
+      checks.push(check("resprec", "Última resposta a avaliações", st, st === "ok" ? 5 : st === "warn" ? 2 : 0, 5,
+        `Última resposta do proprietário há ${d <= 1 ? "no máximo 1 dia" : `cerca de ${d} dias`}` +
+        (wait ? `; ${wait} avaliação(ões) mais nova(s) sem resposta.` : "; nenhuma avaliação mais nova esperando resposta."), replyTip));
+    }
+
     // Frescor: quando foi a avaliação mais recente.
     if (typeof place.lastReviewDays === "number") {
       const d = place.lastReviewDays;
       const st: CheckStatus = d <= 30 ? "ok" : d <= 90 ? "warn" : "fail";
-      checks.push(check("recentes", "Avaliações recentes", st, d <= 30 ? 5 : d <= 90 ? 2 : 0, 5,
+      checks.push(check("recentes", "Avaliações recentes", st, d <= 30 ? 8 : d <= 90 ? 4 : 0, 8,
         d <= 1 ? "A avaliação mais recente é de hoje ou ontem." : `A avaliação mais recente é de ${d} dias atrás.`,
-        "Avaliações recentes pesam no ranking: peça avaliação a cada atendimento."));
+        "Avaliações novas mostram que o negócio está ativo: peça avaliação a cada atendimento."));
     }
 
     // Ritmo: avaliações nos últimos 90 dias (só crava se a amostra cobre 90 dias).
@@ -562,7 +605,17 @@ export function auditPlace(place: PlaceData): AuditReport {
 
   // Problema grave limita a nota: muitos itens fáceis (telefone, horário…) não
   // podem compensar a falta do essencial. Limites são critério GMN.
+  // Sinais de perfil parado: só entram os que foram realmente lidos.
+  const pAge = photoAge(place.lastPhotoAt);
+  const stale = (place.deepScan ? [
+    [(place.lastReviewDays ?? 0) > 90, "sem avaliação nova há mais de 90 dias"],
+    [place.postsKnown === true && (!place.postsCount || (place.lastPostDays ?? 0) > 90), "sem postagem recente"],
+    [place.lastPhotoExact === true && pAge != null && pAge > 3, "sem foto nova há mais de 3 meses"],
+    [((place.reviewsSampled ?? 0) >= 5 && (place.reviewReplies ?? 0) === 0) || ((place.lastReplyDays ?? 0) > 90 && (place.pendingReviews ?? 0) > 0), "avaliações sem resposta"],
+  ] as [boolean, string][] : []).filter(([on]) => on).map(([, why]) => why);
   const caps: [boolean, number, string][] = [
+    [stale.length >= 3, 49, `perfil parado (${stale.join(", ")})`],
+    [stale.length === 2, 69, `pouca atividade (${stale.join(" e ")})`],
     [place.businessStatus === "CLOSED_PERMANENTLY", 40, "perfil marcado como fechado"],
     [place.verified === false, 49, "perfil não reivindicado"],
     [rating > 0 && rating < 3.5, 49, "nota média abaixo de 3,5"],

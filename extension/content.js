@@ -422,7 +422,41 @@
     const idx = [...document.querySelectorAll("a[data-photo-index]")].map((a) => parseInt(a.getAttribute("data-photo-index"), 10)).filter((n) => !isNaN(n));
     return idx.length ? Math.max(...idx) + 1 : document.querySelectorAll("a[data-photo-index], div[role='img'][style*='background-image']").length;
   }
+  // Data da foto aberta no visualizador ("Foto - nov. de 2026"). O Google só mostra
+  // mês e ano. "Captura da imagem" (rodapé) é outra data e não entra aqui.
+  const MONTHS = { jan: 1, fev: 2, feb: 2, mar: 3, abr: 4, apr: 4, mai: 5, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, set: 9, sep: 9, out: 10, oct: 10, nov: 11, dez: 12, dec: 12 };
+  function shownPhotoDate() {
+    const m = (document.body.innerText || "").match(/^\s*(?:foto|photo|v[ií]deo)\s*[-–]\s*([^\n]{3,40})$/im);
+    if (!m) return null;
+    const t = norm(m[1]);
+    const a = t.match(/^([a-z]{3})[a-z]*\.?\s*(?:de\s+)?(\d{4})/);
+    if (a && MONTHS[a[1]]) return { y: +a[2], m: MONTHS[a[1]] };
+    const d = ageDays(m[1]);
+    if (d == null) return null;
+    const dt = new Date(Date.now() - d * 864e5);
+    return { y: dt.getFullYear(), m: dt.getMonth() + 1 };
+  }
+  const newest = (list) => list.filter(Boolean).sort((a, b) => b.y * 12 + b.m - (a.y * 12 + a.m))[0] || null;
+  // Abre a foto i da grade. Só vale se o endereço mudou: senão a data na tela
+  // ainda é a da foto anterior.
+  async function photoDateAt(i) {
+    const el = document.querySelector(`a[data-photo-index="${i}"]`);
+    if (!el) return null;
+    const before = location.href;
+    el.click();
+    if (!(await waitFor(() => location.href !== before, 3000, 150))) return null;
+    await sleep(900);
+    return shownPhotoDate();
+  }
+  // A foto 0 pode já estar aberta; por isso ela é lida depois da 1.
+  async function readPhotoDates(n) {
+    const out = [];
+    for (const i of [1, 0, 2, 3, 4, 5].filter((i) => i < Math.max(2, n))) out.push(await photoDateAt(i));
+    return out;
+  }
+  let PHOTO = {};
   async function scanMedia() {
+    PHOTO = {};
     const m = main();
     if (!m) return null;
     await openTab(["visao geral", "overview"]);
@@ -433,6 +467,9 @@
     if (!opener) return { none: true, chips: [] };
     opener.click();
     const ok = await waitFor(() => document.querySelector("a[data-photo-index]"), 9000);
+    // A foto de destaque prova que há foto pelo menos tão nova quanto ela.
+    const seen = [shownPhotoDate()];
+    PHOTO = { latest: newest(seen), exact: false };
     if (!ok) { await goBack(); return null; }
     const res = { chips: [] };
     const chipEls = () => [...document.querySelectorAll('[role="tab"], button[aria-label]')].filter((b) => (lab(b) || txt(b)).length <= 40);
@@ -453,6 +490,26 @@
     res.videos = await countChip(/^videos?$/, "vídeos");
     // "Street View e 360°" mistura a vista da rua: não prova foto 360° da empresa.
     res.has360 = res.chips.some((s) => /360|tour virtual|visita virtual/.test(norm(s)) && !/street ?view|vista d[ae] rua/.test(norm(s))) || undefined;
+    // Última imagem: a aba "Mais recentes" vem em ordem de data. Sem ela, só
+    // sabemos de fotos "pelo menos tão novas quanto" as que abrimos.
+    try {
+      progress("Verificando a data da última foto…", 78);
+      const own = chipEls().find((b) => /^(do|pelo|por)\s+proprietario|^by owner|^from the owner/.test(norm(lab(b) || txt(b))));
+      if (own) {
+        own.click(); await sleep(1800);
+        const dates = await readPhotoDates(6);
+        PHOTO.owner = newest(dates); seen.push(...dates);
+      }
+      const rec = chipEls().find((b) => /^(mais recentes|recentes|latest|newest)\b/.test(norm(lab(b) || txt(b))));
+      if (rec) {
+        rec.click(); await sleep(1800);
+        const dates = await readPhotoDates(2);
+        seen.push(...dates);
+        // Só é "a última" se a primeira da lista (índice 0) foi lida.
+        PHOTO.exact = !!dates[1];
+      }
+      PHOTO.latest = newest(seen);
+    } catch (e) { PHOTO.exact = false; }
     // Volta para a ficha.
     await goBack();
     return res;
@@ -499,7 +556,7 @@
     try { deep.about = await scanAbout(); if (deep.about) { steps.push("about"); aboutText = deep.about.text || ""; delete deep.about.text; const nAttr = (deep.about.groups || []).reduce((n, g) => n + ((g.items || []).length), 0); dlog("Sobre (atributos)", true, `${nAttr} atributos`); } else { dlog("Sobre", false, "aba não abriu"); } } catch (e) { dlog("Sobre", false, String(e).slice(0, 80)); }
 
     progress("Abrindo a galeria de fotos…", 70);
-    try { deep.media = await scanMedia(); if (deep.media) { steps.push("media"); dlog("Galeria de fotos", !deep.media.none, deep.media.none ? "nenhuma galeria encontrada" : [`${deep.media.total ?? "?"} fotos carregadas na galeria`, deep.media.has360 ? "360°" : "", deep.media.videos ? `${deep.media.videos} vídeos` : ""].filter(Boolean).join(", ")); } else { dlog("Galeria de fotos", false, "não abriu — 360°/vídeos ficam não confirmados"); } } catch (e) { dlog("Galeria de fotos", false, String(e).slice(0, 80)); }
+    try { deep.media = await scanMedia(); deep.photo = PHOTO; if (deep.media) { steps.push("media"); dlog("Galeria de fotos", !deep.media.none, deep.media.none ? "nenhuma galeria encontrada" : [`${deep.media.total ?? "?"} fotos carregadas na galeria`, deep.media.has360 ? "360°" : "", deep.media.videos ? `${deep.media.videos} vídeos` : ""].filter(Boolean).join(", ")); } else { dlog("Galeria de fotos", false, "não abriu — 360°/vídeos ficam não confirmados"); } } catch (e) { dlog("Galeria de fotos", false, String(e).slice(0, 80)); }
 
     // Perguntas e respostas (quando o Maps ainda mostra a seção).
     let qaText = "";
@@ -509,6 +566,7 @@
       if (qa) { qa.click(); await sleep(2200); await scrollAll(mapsPane(), { max: 10, wait: 800 }); qaText = (main()?.innerText || "").slice(0, 30000); steps.push("qa"); await goBack(); dlog("Perguntas e respostas", true, "seção lida"); } else { dlog("Perguntas e respostas", null, "seção não aparece nesta ficha"); }
     } catch (e) { dlog("Perguntas e respostas", false, String(e).slice(0, 80)); }
 
+    dlog("Data da última foto", PHOTO.latest ? true : null, PHOTO.latest ? `${PHOTO.latest.m}/${PHOTO.latest.y}${PHOTO.exact ? "" : " (ou mais nova)"}` : "não apareceu");
     deep.steps = steps;
     deep.diag = DIAG.map((d) => ({ step: d.step, ok: d.ok, note: d.note }));
     // Sem login no Google, o Maps mostra uma "visualização limitada" (sem a aba
