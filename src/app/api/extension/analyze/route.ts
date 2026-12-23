@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { auditPlace, type PlaceData } from "@/lib/audit";
+import { auditPlace, isIncomplete, type PlaceData } from "@/lib/audit";
 import { parseScrape, type ExtScrape } from "@/lib/extensionParse";
 import { enrichWithRealData } from "@/lib/preanaliseEnrich";
 
@@ -54,18 +54,20 @@ export async function POST(request: Request) {
     ownerPhotos: prof.ownerPhotos, lastPostDays: prof.lastPostDays, actions: prof.actions, social: prof.social,
     productsSections: prof.productsSections, attributes: prof.attributes, popularTimes: prof.popularTimes,
     priceRange: prof.priceRange,
+    videosUnsure: prof.videosUnsure, photos360Unsure: prof.photos360Unsure,
     hasCover: prof.hasCover, coverW: prof.coverW, coverH: prof.coverH, coverStreetview: prof.coverStreetview, logoW: prof.logoW,
   };
   // Se for um cliente conectado do usuário, usa capa/logo/fotos REAIS do Google.
   await enrichWithRealData(place, user.id);
   const report = auditPlace(place);
+  const incomplete = isIncomplete(place);
 
   const { data: saved } = await supabase
     .from("extension_scans")
-    .insert({ user_id: user.id, name: prof.name, report, raw: { parsed: prof, textSnippet: (body.text ?? "").slice(0, 4000), deepSteps: body.deep?.steps ?? null, deepVersion: body.deep?.v ?? null } })
+    .insert({ user_id: user.id, name: prof.name, report, raw: { parsed: prof, textSnippet: (body.text ?? "").slice(0, 4000), deepSteps: body.deep?.steps ?? null, deepVersion: body.deep?.v ?? null, diag: body.deep?.diag ?? null } })
     .select("id")
     .maybeSingle();
 
   const base = process.env.APP_BASE_URL || new URL(request.url).origin;
-  return cors(NextResponse.json({ ok: true, scanId: saved?.id ?? null, url: `${base}/auditoria?scan=${saved?.id ?? ""}`, report, parsed: prof }), origin);
+  return cors(NextResponse.json({ ok: true, scanId: saved?.id ?? null, url: `${base}/auditoria?scan=${saved?.id ?? ""}`, incomplete, report: incomplete ? { ...report, score: undefined } : report, parsed: prof }), origin);
 }

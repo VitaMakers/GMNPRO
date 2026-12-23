@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { checkOrigin } from "@/lib/audit";
 import type { ProspectSnapshot, ProspectSection } from "@/lib/prospectReport";
 import "./prospect-report.css";
 
@@ -57,6 +58,7 @@ export default function ProspectReport({ snapshot: s, branding: b, createdAt }: 
           <div>
             <h2>{score >= 75 ? "Perfil bom" : score >= 50 ? "Perfil razoável" : "Perfil fraco"}</h2>
             <p>{s.partial ? "Nota parcial: nem todas as seções da ficha foram lidas, e o que não foi lido não entra na conta." : "Calculada com os itens que foi possível ler na ficha pública."} É um critério próprio desta análise, não uma nota do Google.</p>
+            {!!s.capReasons?.length && <p><strong>Nota limitada por:</strong> {s.capReasons.join(", ")}.</p>}
           </div>
         </section>
       )}
@@ -92,7 +94,8 @@ export default function ProspectReport({ snapshot: s, branding: b, createdAt }: 
       {has("checklist") && known.length > 0 && (
         <section><h2>Checklist completo</h2>
           <table><thead><tr><th>Item</th><th>Situação</th><th>O que vimos</th></tr></thead>
-            <tbody>{known.map((x) => <tr key={x.key}><td>{x.label}</td><td style={{ color: TONE[x.status], fontWeight: 600 }}>{WORD[x.status]}</td><td>{x.detail}</td></tr>)}</tbody></table>
+            <tbody>{known.map((x) => <tr key={x.key}><td>{x.label}<small className="pr-org">{checkOrigin(x.key)}</small></td><td style={{ color: TONE[x.status], fontWeight: 600 }}>{WORD[x.status]}</td><td>{x.detail}</td></tr>)}</tbody></table>
+          <p className="pr-org">&ldquo;Orientação do Google&rdquo;: o Google recomenda o item. Os limites usados para avaliar cada item são critério GMN.</p>
         </section>
       )}
 

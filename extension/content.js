@@ -49,6 +49,9 @@
       if (pct != null) ov.querySelector("[data-b]").style.width = Math.max(2, Math.min(100, pct)) + "%";
     } catch (e) {}
   }
+  // Diagnóstico interno: vai junto no envio (deep.diag) para depuração; NÃO aparece na tela do cliente.
+  const DIAG = [];
+  function dlog(step, ok, note) { DIAG.push({ step, ok, note: note || "" }); }
   function progressEnd(msg, ok) {
     progress(msg, 100);
     const el = ov;
@@ -427,7 +430,7 @@
     // "Fotos" e, por último, uma miniatura com índice de foto.
     const opener = [...m.querySelectorAll('button, [role="tab"], a')].find((b) => /^(foto de|photo of|ver (as )?fotos|ver tudo|^fotos|^photos|^todas|^tudo|^all)\b/.test(norm(lab(b) || txt(b))))
       || m.querySelector("a[data-photo-index], button[data-photo-index]");
-    if (!opener) return null;
+    if (!opener) return { none: true, chips: [] };
     opener.click();
     const ok = await waitFor(() => document.querySelector("a[data-photo-index]"), 9000);
     if (!ok) { await goBack(); return null; }
@@ -448,7 +451,8 @@
     res.total = await countGallery();
     res.owner = await countChip(/^(do|pelo|por)\s+proprietario|^by owner|^from the owner/, "do proprietário");
     res.videos = await countChip(/^videos?$/, "vídeos");
-    res.has360 = res.chips.some((s) => /360|tour virtual|visita virtual/i.test(norm(s))) || undefined;
+    // "Street View e 360°" mistura a vista da rua: não prova foto 360° da empresa.
+    res.has360 = res.chips.some((s) => /360|tour virtual|visita virtual/.test(norm(s)) && !/street ?view|vista d[ae] rua/.test(norm(s))) || undefined;
     // Volta para a ficha.
     await goBack();
     return res;
@@ -476,38 +480,42 @@
     await sleep(1500);
     const deep = { v: 6, startedAt: Date.now() };
     const steps = [];
+    DIAG.length = 0; // zera o diagnóstico a cada análise (não acumula entre perfis)
 
     progress("Lendo a visão geral (horários, contatos, botões)…", 12);
-    try { deep.overview = await scanOverview(); steps.push("overview"); } catch (e) { deep.overviewError = String(e).slice(0, 120); }
+    try { deep.overview = await scanOverview(); steps.push("overview"); dlog("Visão geral", true, [deep.overview?.rating ? `nota ${deep.overview.rating}` : "", deep.overview?.reviewCount ? `${deep.overview.reviewCount} avaliações` : "", deep.overview?.coverPresent ? "capa" : "", deep.overview?.logoPresent ? "logo" : ""].filter(Boolean).join(", ")); } catch (e) { deep.overviewError = String(e).slice(0, 120); dlog("Visão geral", false, String(e).slice(0, 80)); }
     const baseText = (main()?.innerText || "").slice(0, 120000);
 
     progress("Abrindo as avaliações…", 30);
     let reviewsText = "";
-    try { deep.reviews = await scanReviews(deep.overview?.reviewCount); if (deep.reviews) { steps.push("reviews"); reviewsText = (main()?.innerText || "").slice(0, 60000); } } catch (e) {}
+    try { deep.reviews = await scanReviews(deep.overview?.reviewCount); if (deep.reviews) { steps.push("reviews"); reviewsText = (main()?.innerText || "").slice(0, 60000); dlog("Avaliações", true, `${deep.reviews.items?.length ?? 0} lidas`); } else { dlog("Avaliações", false, "aba não abriu"); } } catch (e) { dlog("Avaliações", false, String(e).slice(0, 80)); }
 
     progress("Abrindo as atualizações (postagens)…", 62);
     let postsText = "";
-    try { deep.posts = await scanPosts(); if (deep.posts?.opened) { steps.push("posts"); postsText = deep.posts.text || ""; delete deep.posts.text; } } catch (e) {}
+    try { deep.posts = await scanPosts(); if (deep.posts?.opened) { steps.push("posts"); postsText = deep.posts.text || ""; delete deep.posts.text; dlog("Postagens (aba Atualizações)", true, `${deep.posts.count ?? 0} postagem(ns)`); } else { dlog("Postagens", null, "o perfil não tem aba de Atualizações"); } } catch (e) { dlog("Postagens", false, String(e).slice(0, 80)); }
 
     progress("Lendo a aba Sobre (atributos e descrição)…", 66);
     let aboutText = "";
-    try { deep.about = await scanAbout(); if (deep.about) { steps.push("about"); aboutText = deep.about.text || ""; delete deep.about.text; } } catch (e) {}
+    try { deep.about = await scanAbout(); if (deep.about) { steps.push("about"); aboutText = deep.about.text || ""; delete deep.about.text; const nAttr = (deep.about.groups || []).reduce((n, g) => n + ((g.items || []).length), 0); dlog("Sobre (atributos)", true, `${nAttr} atributos`); } else { dlog("Sobre", false, "aba não abriu"); } } catch (e) { dlog("Sobre", false, String(e).slice(0, 80)); }
 
     progress("Abrindo a galeria de fotos…", 70);
-    try { deep.media = await scanMedia(); if (deep.media) steps.push("media"); } catch (e) {}
+    try { deep.media = await scanMedia(); if (deep.media) { steps.push("media"); dlog("Galeria de fotos", !deep.media.none, deep.media.none ? "nenhuma galeria encontrada" : [`${deep.media.total ?? "?"} fotos carregadas na galeria`, deep.media.has360 ? "360°" : "", deep.media.videos ? `${deep.media.videos} vídeos` : ""].filter(Boolean).join(", ")); } else { dlog("Galeria de fotos", false, "não abriu — 360°/vídeos ficam não confirmados"); } } catch (e) { dlog("Galeria de fotos", false, String(e).slice(0, 80)); }
 
     // Perguntas e respostas (quando o Maps ainda mostra a seção).
     let qaText = "";
     try {
       await openTab(["visao geral", "overview"]);
       const qa = [...(main()?.querySelectorAll("button, a") || [])].find((b) => /perguntas|questions/.test(norm(lab(b) || txt(b))));
-      if (qa) { qa.click(); await sleep(2200); await scrollAll(mapsPane(), { max: 10, wait: 800 }); qaText = (main()?.innerText || "").slice(0, 30000); steps.push("qa"); await goBack(); }
-    } catch (e) {}
+      if (qa) { qa.click(); await sleep(2200); await scrollAll(mapsPane(), { max: 10, wait: 800 }); qaText = (main()?.innerText || "").slice(0, 30000); steps.push("qa"); await goBack(); dlog("Perguntas e respostas", true, "seção lida"); } else { dlog("Perguntas e respostas", null, "seção não aparece nesta ficha"); }
+    } catch (e) { dlog("Perguntas e respostas", false, String(e).slice(0, 80)); }
 
     deep.steps = steps;
+    deep.diag = DIAG.map((d) => ({ step: d.step, ok: d.ok, note: d.note }));
     // Sem login no Google, o Maps mostra uma "visualização limitada" (sem a aba
     // de avaliações, sem total). Avisamos para a pessoa entrar na conta Google.
-    deep.limited = !hasTab(["avalia", "reviews", "resenha"]) && !(deep.overview && deep.overview.reviewCount);
+    // Sem o link "Fazer login" do Google = conta conectada.
+    deep.loggedIn = !document.querySelector('a[href*="accounts.google.com/ServiceLogin"], a[href*="accounts.google.com/v3/signin"], a[href*="accounts.google.com/signin"]');
+    deep.limited = !deep.loggedIn && !hasTab(["avalia", "reviews", "resenha"]) && !(deep.overview && deep.overview.reviewCount);
     deep.ms = Date.now() - deep.startedAt;
     const o = deep.overview || {};
     const photos = [...new Set([...(main()?.querySelectorAll("img") || [])].map((im) => im.currentSrc || im.src || "").filter((u) => /googleusercontent\.com|ggpht\.com/.test(u)).map((u) => u.replace(/=w\d+-h\d+.*$/, "=w600-h400")))].slice(0, 12);
@@ -570,17 +578,19 @@
   }
   function setBtn(b, t, busy) { if (!b) return; b.textContent = t; b.style.opacity = busy ? "0.7" : "1"; b.disabled = !!busy; }
   function finishMsg(resp) {
-    return resp?.ok ? "✓ Pré-análise aberta (nota " + (resp.score ?? "—") + ")" : resp?.status === 401 ? "Faça login no GMN Profile" : "Erro: " + (resp?.error ?? "falhou");
+    return resp?.ok && resp.incomplete ? "Leitura incompleta, sem nota" : resp?.ok ? "✓ Pré-análise aberta (nota " + (resp.score ?? "—") + ")" : resp?.status === 401 ? "Faça login no GMN Profile" : "Erro: " + (resp?.error ?? "falhou");
   }
 
-  async function run(btn) {
+  async function run(btn, hint, search) {
     if (running) return;
     running = true;
     try {
       if (isMaps()) {
         setBtn(btn, "Analisando a fundo…", true);
-        const data = await deepMaps();
+        const data = await deepMaps(hint);
         if (!data || !data.name) { progressEnd("Abra a ficha de uma empresa no Maps.", false); setBtn(btn, "Pré-análise GMN", false); return; }
+        // Aberto a partir da Busca: junta o que só a Busca mostra (posts, redes…).
+        if (search) { const { mapsUrl, text, ...info } = search; data.search = info; data.searchText = (text || "").slice(0, 40000); }
         progress("Enviando ao GMN Profile…", 95);
         const resp = await send(data);
         progressEnd(resp?.ok ? "Pronto! A pré-análise abriu em outra aba." : finishMsg(resp), !!resp?.ok);
@@ -591,11 +601,11 @@
         await sleep(800);
         const search = scanSearch();
         if (!search.name) { progressEnd("Não encontrei o painel de uma empresa aqui.", false); setBtn(btn, "Pré-análise GMN", false); return; }
-        progress("Abrindo a mesma empresa no Google Maps para a análise profunda (outra aba)…", 15);
-        setBtn(btn, "Analisando no Maps…", true);
-        const resp = await new Promise((res) => chrome.runtime.sendMessage({ type: "gmnpro-search-then-maps", search }, (r) => res(r || { ok: false, error: chrome.runtime.lastError?.message })));
-        progressEnd(resp?.ok ? "Pronto! A pré-análise abriu em outra aba." : finishMsg(resp), !!resp?.ok);
-        setBtn(btn, finishMsg(resp), false);
+        progress("Abrindo a ficha no Google Maps — a análise completa roda lá (aba nova). Não feche a aba do Maps.", 20);
+        setBtn(btn, "Abrindo no Maps…", true);
+        const resp = await new Promise((res) => chrome.runtime.sendMessage({ type: "gmnpro-open-maps-run", search }, (r) => res(r || { ok: false, error: chrome.runtime.lastError?.message })));
+        progressEnd(resp?.ok ? "Análise rodando na aba do Maps. O resultado abre quando terminar." : finishMsg(resp), !!resp?.ok);
+        setBtn(btn, resp?.ok ? "Rodando no Maps…" : finishMsg(resp), false);
       }
     } catch (e) {
       progressEnd("Falha: " + (e?.message || e), false);
@@ -608,7 +618,7 @@
 
   // Mensagens do popup (iniciar) e do background (varredura no Maps aberto por ele).
   chrome.runtime.onMessage.addListener((msg, _s, reply) => {
-    if (msg?.type === "gmnpro-run") { run(document.getElementById("gmnpro-btn")); reply({ ok: true }); return; }
+    if (msg?.type === "gmnpro-run") { run(document.getElementById("gmnpro-btn"), msg.hint, msg.search); reply({ ok: true }); return; }
     if (msg?.type === "gmnpro-ping") { reply({ ok: true, maps: isMaps(), ready: !!main() }); return; }
     // Diagnóstico: devolve só a leitura do painel da Busca (não envia nada).
     if (msg?.type === "gmnpro-search-scan") { reply({ ok: true, data: isMaps() ? null : scanSearch() }); return; }
@@ -632,34 +642,40 @@
     btn.addEventListener("click", () => run(btn));
     return btn;
   }
+  // No Maps o botão fica FORA da ficha, ao lado dela. Preso dentro da ficha ele
+  // ia parar junto de "Escrever uma avaliação", lá embaixo, fora da tela.
+  function placeMapsBtn() {
+    const m = main();
+    let b = document.getElementById("gmnpro-btn");
+    if (!m || !placeOpen()) { if (b && !running) b.remove(); return; }
+    if (!b) {
+      b = makeBtn();
+      b.style.cssText += ";position:fixed;z-index:2147483646;padding:11px 16px;box-shadow:0 3px 12px rgba(0,0,0,.35)";
+      document.body.appendChild(b);
+    }
+    const r = m.getBoundingClientRect();
+    const left = r.right + 16 + b.offsetWidth < innerWidth ? r.right + 16 : innerWidth - b.offsetWidth - 16;
+    b.style.left = Math.max(8, Math.round(left)) + "px";
+    b.style.top = "76px";
+  }
   function injectButton() {
-    if (document.getElementById("gmnpro-btn")) return;
-    const kp = !isMaps() && (document.querySelector('[role="complementary"]') || document.querySelector("#rhs"));
-    if (kp) {
+    try {
+      if (isMaps()) { placeMapsBtn(); return; }
+      if (document.getElementById("gmnpro-btn")) return;
+      const kp = document.querySelector('[role="complementary"]') || document.querySelector("#rhs");
+      if (!kp) return;
+      document.getElementById("gmnpro-bar")?.remove();
       const bar = document.createElement("div");
       bar.id = "gmnpro-bar";
       bar.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin:0 0 6px;padding:8px 12px 0;";
       bar.appendChild(makeBtn());
       kp.prepend(bar);
-      return;
-    }
-    if (isMaps()) {
-      const m = main();
-      if (!m) return;
-      const count = m.querySelector('button[aria-label*="avaliaç"],button[aria-label*="resenha"],button[aria-label*="review"]');
-      const h1 = m.querySelector("h1");
-      if (count) { const b = makeBtn(); b.style.marginLeft = "8px"; b.style.verticalAlign = "middle"; count.insertAdjacentElement("afterend", b); return; }
-      if (h1 && h1.parentElement) {
-        const bar = document.createElement("div");
-        bar.id = "gmnpro-bar";
-        bar.style.cssText = "margin:8px 0 2px";
-        bar.appendChild(makeBtn());
-        h1.parentElement.insertBefore(bar, h1.nextSibling);
-      }
-      return;
-    }
+    } catch (e) {}
   }
-  setTimeout(injectButton, 1200);
+
+  setTimeout(injectButton, 1000);
   let pending = false;
-  new MutationObserver(() => { if (pending) return; pending = true; setTimeout(() => { pending = false; injectButton(); }, 400); }).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(() => { if (pending) return; pending = true; setTimeout(() => { pending = false; injectButton(); }, 350); }).observe(document.documentElement, { childList: true, subtree: true });
+  // Rede de segurança: recoloca se sumir ou se a ficha mudar de tamanho.
+  setInterval(injectButton, 1500);
 })();

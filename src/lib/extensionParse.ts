@@ -31,7 +31,10 @@ export interface DeepScan {
   v?: number;
   /** Maps em "visualização limitada" (sem login no Google): faltam seções. */
   limited?: boolean;
+  /** Conta Google conectada: só então a ausência de uma aba é ausência real. */
+  loggedIn?: boolean;
   steps?: string[];
+  diag?: { step: string; ok: boolean | null; note?: string }[];
   overview?: {
     name?: string; rating?: number; reviewCount?: number; category?: string; address?: string; phone?: string;
     website?: string; plusCode?: string; claim?: boolean; actions?: string[]; social?: string[]; hours?: string[];
@@ -43,7 +46,7 @@ export interface DeepScan {
   reviews?: { sorted?: boolean; loaded?: number; complete?: boolean; items?: DeepReview[]; topics?: { t: string; n: number }[] } | null;
   posts?: { opened?: boolean; count?: number; lastDays?: number | null };
   about?: { groups?: { h: string; items: string[] }[]; description?: string } | null;
-  media?: { total?: number; owner?: number; videos?: number; chips?: string[]; has360?: boolean } | null;
+  media?: { total?: number; owner?: number; videos?: number; chips?: string[]; has360?: boolean; none?: boolean } | null;
 }
 export interface SearchScan {
   name?: string; website?: string; category?: string; address?: string; phone?: string;
@@ -72,7 +75,7 @@ export interface ParsedProfile {
   lastReviewDays?: number; reviews90d?: number; reviewsCoverDays?: number; reviewsSorted?: boolean; reviewsComplete?: boolean;
   negTotal?: number; negReplied?: number; topics?: { t: string; n: number }[];
   avgReviewLen?: number; reviewsWithPhotos?: number; localGuides?: number;
-  ownerPhotos?: number; lastPostDays?: number;
+  ownerPhotos?: number; lastPostDays?: number; videosUnsure?: boolean; photos360Unsure?: boolean;
   actions?: string[]; social?: string[]; productsSections?: string[];
   overviewKnown?: boolean; popularTimes?: boolean; priceRange?: string; plusCode?: string;
   hasCover?: boolean; coverW?: number; coverH?: number; coverStreetview?: boolean;
@@ -186,10 +189,11 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
   // para confirmar só pela ficha pública); o servidor marca "não confirmado".
   const claimPromptSeen = /Reivindicar|Reivindique|É você o propriet|Seja o propriet|É o seu negócio/i.test(T);
   const verified = claimPromptSeen ? false : undefined;
-  // A aba de fotos ganha "360°" no nome (ex.: "Street View e 360°", "Tour virtual")
-  // quando há fotos 360° de verdade; só "Vista de rua"/"Street View" sem 360° não
-  // conta. MT é só a lista de abas da galeria, então procurar "360" nela é seguro.
-  const photos360 = /tour virtual|visita virtual|360/i.test(MT) ? true : undefined;
+  // "Street View e 360°" junta a vista da rua com fotos 360°: não prova que a
+  // empresa tem 360°. Só conta aba própria de 360°/tour virtual.
+  const tabs360 = MT.split("\n").filter((c) => /tour virtual|visita virtual|virtual tour|360/i.test(c));
+  const photos360 = tabs360.some((c) => !/street ?view|vista d[ae] rua/i.test(c)) ? true : undefined;
+  const photos360Unsure = tabs360.length > 0 && !photos360;
   // Coordenadas reais: da extensão (x.lat/x.lng) ou extraídas da URL do Maps que
   // ela já envia (mapsUri). "!3d<lat>!4d<lng>" é a posição exata; "@lat,lng" é o
   // centro do mapa (fallback). Assim funciona até na extensão já instalada.
@@ -219,7 +223,7 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
     attributesCount: attrSet.size || undefined, attributes: attrSet.size ? [...attrSet].slice(0, 25) : undefined,
     foundingDate: founding, mapsUri: x.mapsUri, lat: coord.lat, lng: coord.lng,
     secondaryCount, hasSpecialHours, videoCount, verified, hasLogo: false,
-    ownerReplies, reviewsSampled, photos360, lastPost,
+    ownerReplies, reviewsSampled, photos360, photos360Unsure, lastPost,
     claimPromptSeen,
     reviewsKnown: !!RT, mediaKnown: !!MT, postsKnown: !!PT, qaKnown: !!QT, aboutKnown: !!AB,
   };
@@ -290,11 +294,23 @@ function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
     out.reviewsWithPhotos = items.filter((i) => i.photos > 0).length;
     out.localGuides = items.filter((i) => i.guide).length;
   }
+  const full = !!d && !d.limited && d.loggedIn === true;
+  const tabs = (o?.tabs ?? []).join("\n");
+  // Perfil sem nenhuma avaliação (logado, sem nota, sem total e sem a aba).
+  if (full && o && !out.reviewsKnown && o.rating == null && !o.reviewCount && !/avalia|resenha|review/i.test(tabs)) {
+    out.reviewsKnown = true;
+    out.reviewCount = 0;
+  }
   if (r?.topics?.length) out.topics = r.topics.slice(0, 10);
   if (d?.posts?.opened) {
     out.postsKnown = true;
     out.postsCount = posInt(d.posts.count) ?? 0;
     if (typeof d.posts.lastDays === "number") out.lastPostDays = d.posts.lastDays;
+  }
+  // Logado e sem aba de Atualizações nem seção do proprietário: não há postagens.
+  else if (full && d?.posts?.opened === false && o && !o.ownerPostsSection && !/atualiza|novidade|postage|updates|posts/i.test(tabs)) {
+    out.postsKnown = true;
+    out.postsCount = 0;
   }
   const ab = d?.about;
   if (ab) {
@@ -308,12 +324,20 @@ function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
     if (ab.description && ab.description.length > (out.description?.length ?? 0)) out.description = ab.description.slice(0, 1000);
   }
   const m = d?.media;
-  if (m) {
+  if (m?.none) {
+    // Sem galeria: só afirma "sem fotos" se logado e sem foto de destaque.
+    if (full && !o?.coverPresent && !(out.photoCount ?? 0)) { out.mediaKnown = true; out.videoCount = 0; }
+  } else if (m) {
     out.mediaKnown = true;
+    const total = posInt(m.total) ?? 0;
+    const allLoaded = total > 0 && total >= (out.photoCount ?? 0) * 0.9;
     if (posInt(m.total) && (posInt(m.total) ?? 0) > (out.photoCount ?? 0)) out.photoCount = posInt(m.total);
-    if (posInt(m.owner) != null) out.ownerPhotos = posInt(m.owner);
-    if (posInt(m.videos) != null) out.videoCount = posInt(m.videos);
-    if (m.has360) out.photos360 = true;
+    // Mesma contagem do total = o filtro da galeria não chegou a trocar. E, com a
+    // galeria carregada pela metade, uma contagem baixa não prova que há poucas.
+    const owner = posInt(m.owner), videos = posInt(m.videos);
+    if (owner != null && owner !== total && (allLoaded || owner >= 10)) out.ownerPhotos = owner;
+    if (videos != null && videos === total) { out.videoCount = 0; out.videosUnsure = true; }
+    else if (videos != null) out.videoCount = videos;
   }
   if (s) {
     if (!out.website && s.website) out.website = s.website;

@@ -1,4 +1,4 @@
-import type { AuditReport, CheckResult, PlaceData } from "@/lib/audit";
+import { isIncomplete, type AuditReport, type CheckResult, type PlaceData } from "@/lib/audit";
 
 /** Relatório geral da Pré-análise (empresa de terceiros, não conectada). */
 export const PROSPECT_SECTIONS = [
@@ -20,6 +20,7 @@ export interface ProspectSnapshot {
   sections: ProspectSection[];
   partial: boolean;
   score?: number;
+  capReasons?: string[];
   photoUrl?: string;
   place: Pick<PlaceData, "name" | "address" | "primaryType" | "phone" | "website" | "rating" | "reviewCount" | "photoCount" | "weekdayDescriptions">;
   reviews?: Pick<PlaceData, "reviewsSampled" | "reviewReplies" | "negTotal" | "negReplied" | "lastReviewDays" | "topics">;
@@ -30,12 +31,8 @@ export interface ProspectSnapshot {
 /** Itens cuja leitura ainda não é confiável: ficam fora do que vai ao cliente. */
 const UNRELIABLE = new Set(["fotos360", "vids"]);
 
-/** A nota só é representativa quando avaliações, mídia e "Sobre" foram lidas. */
-export function isPartial(report: AuditReport): boolean {
-  const p = report.place;
-  if (p.source !== "extension") return true;
-  return !(p.deepScan && p.reviewsKnown && p.mediaKnown && p.aboutKnown);
-}
+/** Busca pelo nome (sem extensão): só dados básicos, a nota é parcial. */
+export const isPartial = (report: AuditReport) => report.place.source !== "extension";
 
 const str = (v: unknown, max = 300) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -45,7 +42,8 @@ const url = (v: unknown) => { const s = str(v, 1000); return s && /^https?:\/\//
  *  desmarcado não vai nem escondido no link público. */
 export function buildProspectSnapshot(report: AuditReport, competitors: Competitors | null | undefined, wanted: readonly string[]): ProspectSnapshot {
   const p = report.place;
-  const has = (k: ProspectSection) => wanted.includes(k);
+  // Leitura incompleta nunca leva nota ao cliente, nem se pedirem.
+  const has = (k: ProspectSection) => wanted.includes(k) && !(k === "nota" && isIncomplete(p));
   const comp = has("concorrentes") && competitors && Array.isArray(competitors.list) && competitors.list.length ? competitors : null;
   const sections = PROSPECT_SECTIONS.map((s) => s.key).filter((k) => has(k) && (k !== "concorrentes" || comp));
   const checks = (Array.isArray(report.checks) ? report.checks : [])
@@ -64,6 +62,7 @@ export function buildProspectSnapshot(report: AuditReport, competitors: Competit
   return {
     kind: "prospect", title: name, sections, checks, partial: isPartial(report),
     score: has("nota") ? num(report.score) : undefined,
+    capReasons: has("nota") && Array.isArray(report.cap?.reasons) ? report.cap.reasons.slice(0, 7).map((r) => String(r).slice(0, 80)) : undefined,
     photoUrl: url(p.photoUrl),
     place: has("perfil")
       ? {

@@ -80,6 +80,9 @@ export interface PlaceData {
   topics?: { t: string; n: number }[];
   ownerPhotos?: number;
   lastPostDays?: number;
+  // A galeria foi lida, mas estes itens não puderam ser distinguidos com segurança.
+  videosUnsure?: boolean;
+  photos360Unsure?: boolean;
   coverW?: number;
   coverH?: number;
   coverStreetview?: boolean;
@@ -106,12 +109,30 @@ export interface AuditReport {
   checks: CheckResult[];
   strengths: string[];
   priorities: string[];
+  // Problemas graves que limitam a nota (critério GMN): o perfil não passa de `max`.
+  cap?: { max: number; reasons: string[] };
   confirmed?: boolean; // dados confirmados na fonte oficial do Google (Places)
   competitors?: {
     keyword?: string; segmentAvg: number | null; myRank: number | null; total: number;
     list: { rank: number; name: string; rating: number; reviewCount: number; isPaid?: boolean; image?: string | null; category?: string | null; openNow?: boolean | null; website?: string | null; snippet?: string | null; lat: number; lng: number; isMe?: boolean }[];
   };
 }
+
+/** Leitura da extensão sem as seções essenciais: a nota não é confiável e não
+ *  deve ser exibida (o que não foi lido ficaria fora da conta e a inflaria).
+ *  Usa só os dados do perfil, então vale também para análises já salvas. */
+export function isIncomplete(place: PlaceData): boolean {
+  if (place.source !== "extension") return false;
+  return !(place.deepScan && place.overviewKnown && place.reviewsKnown && place.mediaKnown && place.aboutKnown);
+}
+
+/** Itens que o Google recomenda na ajuda do Perfil da Empresa. Os LIMITES de cada
+ *  item (ex.: 50 avaliações) são sempre critério GMN: o Google não os publica. */
+const GOOGLE_GUIDED = new Set([
+  "category", "phone", "website", "hours", "description", "rating", "reviews", "photos", "hesp", "attrs", "verif",
+  "capa", "capaq", "logo", "vids", "posts", "resp", "negresp",
+]);
+export const checkOrigin = (key: string) => (GOOGLE_GUIDED.has(key) ? "Orientação do Google" : "Critério GMN");
 
 function check(
   key: string,
@@ -315,7 +336,8 @@ export function auditPlace(place: PlaceData): AuditReport {
 
     const attrs = place.attributesCount ?? 0;
     const attrTip = "Preencha atributos (wi-fi, acessibilidade, formas de pagamento, etc.).";
-    if (place.deepScan && place.aboutKnown) {
+    // Zero atributos pode ser falha de leitura: só pontua quando leu algum.
+    if (place.deepScan && place.aboutKnown && attrs >= 1) {
       const st: CheckStatus = attrs >= 8 ? "ok" : attrs >= 1 ? "warn" : "fail";
       checks.push(check("attrs", "Atributos / opções de serviço", st, attrs >= 8 ? 5 : attrs >= 3 ? 3 : attrs >= 1 ? 2 : 0, 5,
         attrs ? `${attrs} atributo(s) na aba Sobre.` : "Nenhum atributo preenchido na aba Sobre.", attrTip));
@@ -393,7 +415,7 @@ export function auditPlace(place: PlaceData): AuditReport {
     const videos = place.videoCount ?? 0;
     if (videos >= 1) {
       checks.push(check("vids", "Vídeos", "ok", 3, 3, `${videos} vídeo(s).`, "Adicione vídeos curtos para diferenciar o perfil."));
-    } else if (place.mediaKnown) {
+    } else if (place.mediaKnown && !place.videosUnsure) {
       checks.push(check("vids", "Vídeos", "warn", 0, 3, "Sem vídeos.", "Adicione vídeos curtos para diferenciar o perfil."));
     } else {
       checks.push(unknownCheck("vids", "Vídeos", "Não confirmado pela análise externa.", "Adicione vídeos curtos para diferenciar o perfil."));
@@ -411,7 +433,7 @@ export function auditPlace(place: PlaceData): AuditReport {
         `${posts} postagem(ns)${place.lastPost ? ` · última ${place.lastPost}` : ""}.`,
         "Poste novidades/ofertas toda semana para manter o perfil ativo."));
     } else if (place.postsKnown) {
-      checks.push(check("posts", "Postagens recentes", "warn", 0, 6, "Sem postagens recentes.",
+      checks.push(check("posts", "Postagens recentes", "warn", 0, 6, "Nenhuma postagem visível na ficha do Google Maps.",
         "Poste novidades/ofertas toda semana para manter o perfil ativo."));
     } else {
       checks.push(unknownCheck("posts", "Postagens recentes", "Não confirmado pela análise externa.",
@@ -421,7 +443,7 @@ export function auditPlace(place: PlaceData): AuditReport {
     if (place.photos360 === true) {
       checks.push(check("fotos360", "Fotos 360°", "ok", 2, 2, "Tem foto(s) 360°.",
         "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
-    } else if (place.mediaKnown) {
+    } else if (place.mediaKnown && !place.photos360Unsure) {
       // A galeria foi lida e não há aba "360°"/"Tour virtual" (só "Vista de rua",
       // que existe para quase toda ficha): conta como ausência real.
       checks.push(check("fotos360", "Fotos 360°", "warn", 0, 2, "Sem fotos 360° (tour virtual).",
@@ -536,7 +558,23 @@ export function auditPlace(place: PlaceData): AuditReport {
   const scored = checks.filter((c) => !c.unknown);
   const maxTotal = scored.reduce((s, c) => s + c.maxPoints, 0);
   const rawScore = scored.reduce((s, c) => s + c.points, 0);
-  const score = maxTotal ? Math.round((rawScore / maxTotal) * 100) : 0;
+  const base = maxTotal ? Math.round((rawScore / maxTotal) * 100) : 0;
+
+  // Problema grave limita a nota: muitos itens fáceis (telefone, horário…) não
+  // podem compensar a falta do essencial. Limites são critério GMN.
+  const caps: [boolean, number, string][] = [
+    [place.businessStatus === "CLOSED_PERMANENTLY", 40, "perfil marcado como fechado"],
+    [place.verified === false, 49, "perfil não reivindicado"],
+    [rating > 0 && rating < 3.5, 49, "nota média abaixo de 3,5"],
+    [!hasSite, 74, "sem site"],
+    [rating >= 3.5 && rating < 4, 74, "nota média abaixo de 4,0"],
+    [(place.reviewsSampled ?? 0) >= 5 && (place.reviewReplies ?? 0) === 0, 74, "nenhuma avaliação respondida"],
+    [reviews === 0, 49, "sem avaliações"],
+  ];
+  const hit = caps.filter(([on]) => on);
+  const max = hit.length ? Math.min(...hit.map(([, m]) => m)) : 100;
+  const score = Math.min(base, max);
+  const cap = base > max ? { max, reasons: hit.filter(([, m]) => m === max).map(([, , why]) => why) } : undefined;
 
   const strengths = checks.filter((c) => c.status === "ok" && !c.unknown).map((c) => c.label);
   const priorities = checks
@@ -544,5 +582,5 @@ export function auditPlace(place: PlaceData): AuditReport {
     .sort((a, b) => (b.maxPoints - b.points) - (a.maxPoints - a.points))
     .map((c) => c.tip);
 
-  return { place, score, checks, strengths, priorities };
+  return { place, score, cap, checks, strengths, priorities };
 }
