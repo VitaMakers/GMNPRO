@@ -35,6 +35,8 @@ export interface DeepScan {
     website?: string; plusCode?: string; claim?: boolean; actions?: string[]; social?: string[]; hours?: string[];
     specialHours?: boolean; popularTimes?: boolean; price?: string; dist?: Record<string, number>;
     productsSections?: string[]; ownerPostsSection?: boolean; tabs?: string[];
+    coverPresent?: boolean; coverUrl?: string; coverStreetview?: boolean; coverRes?: { w: number; h: number } | null;
+    logoPresent?: boolean; logoUrl?: string; logoRes?: { w: number; h: number } | null;
   };
   reviews?: { sorted?: boolean; loaded?: number; complete?: boolean; items?: DeepReview[]; topics?: { t: string; n: number }[] } | null;
   posts?: { opened?: boolean; count?: number; lastDays?: number | null };
@@ -70,6 +72,8 @@ export interface ParsedProfile {
   ownerPhotos?: number; lastPostDays?: number;
   actions?: string[]; social?: string[]; productsSections?: string[];
   overviewKnown?: boolean; popularTimes?: boolean; priceRange?: string; plusCode?: string;
+  hasCover?: boolean; coverW?: number; coverH?: number; coverStreetview?: boolean;
+  coverUrl?: string; logoUrl?: string; logoW?: number;
 }
 
 export function parseScrape(x: ExtScrape): ParsedProfile {
@@ -235,6 +239,13 @@ function applyDeep(p: ParsedProfile, x: ExtScrape): ParsedProfile {
     out.popularTimes = o.popularTimes;
     out.priceRange = o.price;
     out.plusCode = o.plusCode;
+    // Foto de capa (destaque no topo) + qualidade. Só crava quando a extensão leu.
+    if (typeof o.coverPresent === "boolean") out.hasCover = o.coverPresent;
+    if (o.coverUrl) out.coverUrl = o.coverUrl;
+    if (o.coverStreetview === true) out.coverStreetview = true;
+    if (o.coverRes && o.coverRes.w) { out.coverW = o.coverRes.w; out.coverH = o.coverRes.h; }
+    // Logo (imagem de perfil): só confirma PRESENÇA; ausência nunca é afirmada.
+    if (o.logoPresent) { out.hasLogo = true; if (o.logoUrl) out.logoUrl = o.logoUrl; if (o.logoRes && o.logoRes.w) out.logoW = o.logoRes.w; }
     if (o.dist) {
       const dist: Record<string, number> = {};
       for (const k of ["1", "2", "3", "4", "5"]) dist[k] = posInt(o.dist[k]) ?? 0;
