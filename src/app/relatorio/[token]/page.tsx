@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { tokenFromParam } from "@/lib/reportLink";
 import { createAdminClient } from "@/lib/supabase/server";
 import ReportView, { type ReportBranding, type ReportSnapshot } from "@/components/ReportView";
+import ProspectReport, { type ProspectBranding } from "@/components/ProspectReport";
+import PrintButton from "@/components/PrintButton";
+import type { ProspectSnapshot } from "@/lib/prospectReport";
 import RelatorioBuilder, { type ShareConfig } from "@/components/RelatorioBuilder";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +45,16 @@ export default async function RelatorioPage({
   const needCode = !!(data.access_code && String(data.access_code).trim());
   if (needCode && (code ?? "").trim() !== String(data.access_code).trim()) {
     return <CodeGate token={rawParam} wrong={code != null} />;
+  }
+
+  // Relatório geral da Pré-análise (empresa não conectada): cópia fixa.
+  if ((data.snapshot as { kind?: string } | null)?.kind === "prospect") {
+    return (
+      <main className="pr-page">
+        <div className="pr-bar"><PrintButton /></div>
+        <ProspectReport snapshot={data.snapshot as ProspectSnapshot} branding={(data.branding as ProspectBranding | null) ?? null} createdAt={data.created_at as string} />
+      </main>
+    );
   }
 
   // Link novo (com a configuração do construtor): monta o MESMO relatório da
