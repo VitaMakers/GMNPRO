@@ -421,9 +421,12 @@ export function auditPlace(place: PlaceData): AuditReport {
     if (place.photos360 === true) {
       checks.push(check("fotos360", "Fotos 360°", "ok", 2, 2, "Tem foto(s) 360°.",
         "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
+    } else if (place.mediaKnown) {
+      // A galeria foi lida e não há aba "360°"/"Tour virtual" (só "Vista de rua",
+      // que existe para quase toda ficha): conta como ausência real.
+      checks.push(check("fotos360", "Fotos 360°", "warn", 0, 2, "Sem fotos 360° (tour virtual).",
+        "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
     } else {
-      // A galeria sempre mostra "Vista de rua e 360°" (Street View), então a
-      // ausência de tour próprio não dá para afirmar pela ficha pública.
       checks.push(unknownCheck("fotos360", "Fotos 360°", "Não confirmado pela análise externa.",
         "Fotos 360° (tour virtual) aumentam a confiança e o tempo de atenção."));
     }

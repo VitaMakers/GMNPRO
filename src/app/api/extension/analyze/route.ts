@@ -37,6 +37,7 @@ export async function POST(request: Request) {
     name: prof.name, address: prof.address, primaryType: prof.category, phone: prof.phone, website: prof.website,
     rating: prof.rating, reviewCount: prof.reviewCount, hasHours: prof.hasHours, photoCount: prof.photoCount,
     description: prof.description, businessStatus: prof.businessStatus, googleMapsUri: prof.mapsUri, photoUrl: prof.photoUrl,
+    lat: prof.lat, lng: prof.lng,
     postsCount: prof.postsCount, qaCount: prof.qaCount, qaAnswered: prof.qaAnswered,
     attributesCount: prof.attributesCount, secondaryCount: prof.secondaryCount,
     hasSpecialHours: prof.hasSpecialHours, videoCount: prof.videoCount, verified: prof.verified,

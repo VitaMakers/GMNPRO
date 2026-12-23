@@ -517,7 +517,19 @@
       mediaText: deep.media ? (deep.media.chips || []).join("\n") : "",
       photos, website: o.website, category: o.category,
       title: document.title, mapsUri: location.href.split("?")[0], isMaps: true, deep,
+      ...placeCoords(),
     };
+  }
+
+  /** Coordenadas REAIS do lugar, lidas da URL do Maps. "!3d<lat>!4d<lng>" é a
+   *  posição exata do estabelecimento; "@lat,lng" é o centro do mapa (fallback). */
+  function placeCoords() {
+    const href = location.href;
+    let m = href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    if (!m) m = href.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (!m) return {};
+    const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+    return isFinite(lat) && isFinite(lng) ? { lat, lng } : {};
   }
 
   // ---------- Busca do Google: painel da empresa ----------
