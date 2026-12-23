@@ -671,34 +671,64 @@
     btn.addEventListener("click", () => run(btn));
     return btn;
   }
+  // O botão existe E está realmente visível na tela? (não um "fantasma" solto no DOM)
+  function btnOk() {
+    const b = document.getElementById("gmnpro-btn");
+    if (!b || !b.isConnected) return false;
+    const r = b.getBoundingClientRect();
+    return r.width > 2 && r.height > 2;
+  }
+  function floatBtn() {
+    // Último recurso: botão flutuante, sempre visível numa ficha do Maps.
+    const b = makeBtn();
+    b.style.cssText += ";position:fixed;z-index:2147483646;top:72px;left:16px;box-shadow:0 4px 14px rgba(0,0,0,.35)";
+    document.body.appendChild(b);
+  }
   function injectButton() {
-    if (document.getElementById("gmnpro-btn")) return;
-    const kp = !isMaps() && (document.querySelector('[role="complementary"]') || document.querySelector("#rhs"));
-    if (kp) {
-      const bar = document.createElement("div");
-      bar.id = "gmnpro-bar";
-      bar.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin:0 0 6px;padding:8px 12px 0;";
-      bar.appendChild(makeBtn());
-      kp.prepend(bar);
-      return;
-    }
-    if (isMaps()) {
-      const m = main();
-      if (!m) return;
-      const count = m.querySelector('button[aria-label*="avaliaç"],button[aria-label*="resenha"],button[aria-label*="review"]');
-      const h1 = m.querySelector("h1");
-      if (count) { const b = makeBtn(); b.style.marginLeft = "8px"; b.style.verticalAlign = "middle"; count.insertAdjacentElement("afterend", b); return; }
-      if (h1 && h1.parentElement) {
+    try {
+      if (btnOk()) return;
+      // Limpa qualquer botão/barra obsoleto antes de reinjetar.
+      document.getElementById("gmnpro-btn")?.remove();
+      document.getElementById("gmnpro-bar")?.remove();
+
+      if (!isMaps()) {
+        const kp = document.querySelector('[role="complementary"]') || document.querySelector("#rhs");
+        if (!kp) return;
         const bar = document.createElement("div");
         bar.id = "gmnpro-bar";
-        bar.style.cssText = "margin:8px 0 2px";
+        bar.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin:0 0 6px;padding:8px 12px 0;";
         bar.appendChild(makeBtn());
-        h1.parentElement.insertBefore(bar, h1.nextSibling);
+        kp.prepend(bar);
+        return;
       }
-      return;
-    }
+
+      // --- Google Maps ---
+      const m = main();
+      if (m) {
+        const count = m.querySelector('button[aria-label*="avaliaç"],button[aria-label*="resenha"],button[aria-label*="review"],button[jsaction*="reviewChart"]');
+        if (count) { const b = makeBtn(); b.style.marginLeft = "8px"; b.style.verticalAlign = "middle"; count.insertAdjacentElement("afterend", b); return; }
+        const h1 = m.querySelector("h1");
+        if (h1) {
+          const bar = document.createElement("div");
+          bar.id = "gmnpro-bar";
+          bar.style.cssText = "margin:8px 12px 2px";
+          bar.appendChild(makeBtn());
+          (h1.parentElement || m).insertBefore(bar, h1.nextSibling);
+          return;
+        }
+      }
+      // Ficha aberta mas sem ponto de ancoragem ainda → botão flutuante garantido.
+      if (/\/maps\/place\//.test(location.href)) floatBtn();
+    } catch (e) {}
   }
-  setTimeout(injectButton, 1200);
+
+  setTimeout(injectButton, 1000);
   let pending = false;
-  new MutationObserver(() => { if (pending) return; pending = true; setTimeout(() => { pending = false; injectButton(); }, 400); }).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(() => { if (pending) return; pending = true; setTimeout(() => { pending = false; injectButton(); }, 350); }).observe(document.documentElement, { childList: true, subtree: true });
+  // Rede de segurança: reinjeta se sumir, e ao trocar de empresa no Maps (SPA).
+  let lastUrl = location.href;
+  setInterval(() => {
+    if (location.href !== lastUrl) { lastUrl = location.href; document.getElementById("gmnpro-btn")?.remove(); document.getElementById("gmnpro-bar")?.remove(); }
+    injectButton();
+  }, 1500);
 })();
