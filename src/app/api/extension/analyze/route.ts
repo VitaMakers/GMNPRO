@@ -53,6 +53,7 @@ export async function POST(request: Request) {
     ownerPhotos: prof.ownerPhotos, lastPostDays: prof.lastPostDays, actions: prof.actions, social: prof.social,
     productsSections: prof.productsSections, attributes: prof.attributes, popularTimes: prof.popularTimes,
     priceRange: prof.priceRange,
+    hasCover: prof.hasCover, coverW: prof.coverW, coverH: prof.coverH, coverStreetview: prof.coverStreetview, logoW: prof.logoW,
   };
   // Se for um cliente conectado do usuário, usa capa/logo/fotos REAIS do Google.
   await enrichWithRealData(place, user.id);

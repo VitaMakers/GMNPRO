@@ -80,6 +80,10 @@ export interface PlaceData {
   topics?: { t: string; n: number }[];
   ownerPhotos?: number;
   lastPostDays?: number;
+  coverW?: number;
+  coverH?: number;
+  coverStreetview?: boolean;
+  logoW?: number;
   actions?: string[];
   social?: string[];
   productsSections?: string[];
@@ -343,18 +347,38 @@ export function auditPlace(place: PlaceData): AuditReport {
     const real = place.realData === true;
     // Capa/logo: só a API do Business Profile (cliente conectado) sabe qual foto é
     // capa/logo. Com dados reais, cravamos; senão, "não confirmado".
+    // Capa: com dados reais (cliente conectado) sabemos a capa oficial; pela ficha
+    // pública, a extensão detecta a foto de destaque do topo (o que o cliente vê).
+    const coverSrc = real ? "confirmado no Google" : "foto de destaque no topo da ficha";
     if (place.hasCover === true) {
-      checks.push(check("capa", "Foto de capa", "ok", 4, 4, "Foto de capa definida (confirmado no Google).", "Defina uma foto de capa de alta qualidade."));
+      checks.push(check("capa", "Foto de capa", "ok", 4, 4, `Foto de capa/destaque definida (${coverSrc}).`, "Defina uma foto de capa de alta qualidade e representativa."));
     } else if (place.hasCover === false) {
-      checks.push(check("capa", "Foto de capa", "fail", 0, 4, "Sem foto de capa (confirmado no Google).", "Defina uma foto de capa de alta qualidade."));
+      checks.push(check("capa", "Foto de capa", "fail", 0, 4, real ? "Sem foto de capa (confirmado no Google)." : "Sem foto de destaque no topo da ficha.", "Defina uma foto de capa de alta qualidade e representativa."));
     } else {
       checks.push(unknownCheck("capa", "Foto de capa",
-        "Qual foto é a capa não aparece na análise externa — não confirmado.",
-        "Defina uma foto de capa de alta qualidade."));
+        "Não foi possível confirmar a foto de capa na análise externa.",
+        "Defina uma foto de capa de alta qualidade e representativa."));
+    }
+    // Qualidade da foto de capa: o Google recomenda no mínimo 720×720. Mede a
+    // resolução real da imagem; só avalia quando conseguimos carregá-la.
+    if (place.hasCover !== false && place.coverW) {
+      const w = place.coverW, h = place.coverH ?? 0, min = Math.min(w, h || w);
+      if (place.coverStreetview) {
+        checks.push(check("capaq", "Qualidade da foto de capa", "warn", 0, 3,
+          "A foto de destaque é uma imagem do Street View (vista da rua), não uma foto enviada pela empresa.",
+          "Suba uma foto própria de alta qualidade para virar o destaque, no lugar da imagem da rua."));
+      } else {
+        const st: CheckStatus = min >= 720 ? "ok" : min >= 480 ? "warn" : "fail";
+        checks.push(check("capaq", "Qualidade da foto de capa", st, min >= 720 ? 3 : min >= 480 ? 1 : 0, 3,
+          `Resolução da foto de destaque: ${w}×${h || "?"} px${min < 720 ? " (abaixo do recomendado de 720×720)" : ""}.`,
+          "Use fotos nítidas de pelo menos 720×720 px (idealmente 1080 px ou mais)."));
+      }
     }
     if (place.hasLogo === true) {
-      checks.push(check("logo", "Logo", "ok", 3, 3, real ? "Logo definido (confirmado no Google)." : "Logo definido.",
-        "Adicione o logo da marca ao perfil."));
+      const lq = place.logoW && place.logoW < 250 ? ` (imagem pequena: ${place.logoW}px — o Google recomenda 250px ou mais)` : "";
+      checks.push(check("logo", "Logo / imagem de perfil", "ok", 3, 3,
+        (real ? "Logo definido (confirmado no Google)" : "Logo / imagem de perfil identificado na ficha") + lq + ".",
+        place.logoW && place.logoW < 250 ? "Suba um logo quadrado de pelo menos 250×250 px." : "Adicione o logo da marca ao perfil."));
     } else if (real) {
       checks.push(check("logo", "Logo", "fail", 0, 3, "Logo não definido (confirmado no Google).",
         "Adicione o logo da marca ao perfil."));

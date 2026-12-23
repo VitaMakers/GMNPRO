@@ -78,6 +78,23 @@
     return n * mult;
   }
 
+  /** Resolução real de uma imagem do Google: pede um tamanho grande e lê o que
+   *  o Google devolve (ele nunca entrega mais que o original). Serve para medir a
+   *  qualidade da foto de capa/perfil. Retorna null se não carregar a tempo. */
+  async function imgRes(url) {
+    if (!url) return null;
+    const big = url.replace(/=w\d+-h\d+[^/]*$/, "=w1600-h1600").replace(/=s\d+[^/]*$/, "=s1600");
+    return await new Promise((res) => {
+      const im = new Image();
+      let done = false;
+      const end = (v) => { if (!done) { done = true; res(v); } };
+      const t = setTimeout(() => end(null), 7000);
+      im.onload = () => { clearTimeout(t); end(im.naturalWidth ? { w: im.naturalWidth, h: im.naturalHeight } : null); };
+      im.onerror = () => { clearTimeout(t); end(null); };
+      try { im.src = big; } catch (e) { end(null); }
+    });
+  }
+
   /** Painel rolável do Maps (o maior elemento com rolagem dentro do main). */
   function mapsPane() {
     const m = main();
@@ -160,6 +177,35 @@
       if (o.reviewCount == null) { const c = l.match(/^([\d.]+)\s*(avalia|resenha|review|coment)/i); if (c) o.reviewCount = parseInt(c[1].replace(/\./g, ""), 10); }
     }
     o.category = txt(m.querySelector('button[jsaction*="category"]')) || undefined;
+
+    // Foto de capa (destaque no topo) + qualidade. A ficha pública mostra como
+    // header a foto que o dono destacou; se não há foto, aparece o aviso de
+    // "adicionar foto". Logo (imagem de perfil): imagem pequena e quadrada no
+    // topo, perto do nome. Conservador: só AFIRMA presença (nunca ausência de
+    // logo), para não inventar dado.
+    const gImg = (el) => { const u = (el && (el.currentSrc || el.src)) || ""; return /googleusercontent|ggpht/.test(u) ? u : ""; };
+    const headerBtn = [...m.querySelectorAll("button[aria-label]")].find((b) => /^(foto de|photo of)/.test(norm(lab(b))));
+    let coverUrl = "";
+    if (headerBtn) {
+      const im = headerBtn.querySelector("img");
+      coverUrl = gImg(im) || (((headerBtn.style && headerBtn.style.backgroundImage) || "").match(/url\(["']?(.*?)["']?\)/) || [])[1] || "";
+    }
+    const topImgs = [...m.querySelectorAll("img")].filter((im) => gImg(im) && im.getBoundingClientRect().top < 320);
+    if (!coverUrl && topImgs.length) coverUrl = gImg(topImgs.sort((a, b) => (b.width * b.height) - (a.width * a.height))[0]);
+    if (headerBtn || coverUrl) o.coverPresent = true;
+    else if (/adicionar uma foto|seja o primeiro a adicionar|add a photo|no photos/i.test(norm(m.innerText))) o.coverPresent = false;
+    o.coverUrl = coverUrl || undefined;
+    // Street View SÓ pelo host oficial — o sufixo "-k-no" existe em fotos normais
+    // também, então não serve para afirmar que é imagem da rua.
+    o.coverStreetview = coverUrl ? /streetviewpixels|\/streetview|cbk\d|panoid=/i.test(coverUrl) : undefined;
+    o.coverRes = coverUrl ? await imgRes(coverUrl) : null;
+
+    const logoEl = [...m.querySelectorAll("img")].find((im) => {
+      if (!gImg(im) || (im.currentSrc || im.src) === coverUrl) return false;
+      const r = im.getBoundingClientRect();
+      return r.top < 300 && r.width >= 24 && r.width <= 130 && Math.abs(r.width - r.height) <= 10;
+    });
+    if (logoEl) { o.logoPresent = true; o.logoUrl = gImg(logoEl); o.logoRes = await imgRes(gImg(logoEl)); }
 
     // Todos os itens identificados do painel (endereço, telefone, site, plus code,
     // cardápio, reservar, reivindicar…). Vai cru para o servidor interpretar.
@@ -377,12 +423,14 @@
     const m = main();
     if (!m) return null;
     await openTab(["visao geral", "overview"]);
-    // Abre a galeria pelo botão da foto principal ("Foto de …") ou pela seção "Fotos".
-    const opener = [...m.querySelectorAll("button")].find((b) => /^(foto de|photo of|ver fotos|todas|tudo|all)\b/.test(norm(lab(b))));
+    // Abre a galeria: tenta o botão da foto principal ("Foto de …"), a aba/seção
+    // "Fotos" e, por último, uma miniatura com índice de foto.
+    const opener = [...m.querySelectorAll('button, [role="tab"], a')].find((b) => /^(foto de|photo of|ver (as )?fotos|ver tudo|^fotos|^photos|^todas|^tudo|^all)\b/.test(norm(lab(b) || txt(b))))
+      || m.querySelector("a[data-photo-index], button[data-photo-index]");
     if (!opener) return null;
     opener.click();
     const ok = await waitFor(() => document.querySelector("a[data-photo-index]"), 9000);
-    if (!ok) { history.back(); await sleep(1500); return null; }
+    if (!ok) { await goBack(); return null; }
     const res = { chips: [] };
     const chipEls = () => [...document.querySelectorAll('[role="tab"], button[aria-label]')].filter((b) => (lab(b) || txt(b)).length <= 40);
     res.chips = [...new Set(chipEls().map((b) => (lab(b) || txt(b)).trim()))].filter((s) => /tudo|all|recentes|latest|video|propriet|owner|360|interior|fachada|exterior|comida|cardapio|menu|produto|equipe|ambiente|tour/i.test(norm(s))).slice(0, 20);
