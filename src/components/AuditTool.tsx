@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import type { AuditReport, CheckResult, PlaceData } from "@/lib/audit";
 import { extensionUrl } from "@/lib/extensionUrl";
@@ -10,6 +10,7 @@ import { leadScore } from "@/lib/v2types";
 import "@/components/v2/tools3.css";
 
 const LocationsMap = dynamic(() => import("@/components/LocationsMap"), { ssr: false });
+const ProspectReportModal = dynamic(() => import("@/components/ProspectReportModal"), { ssr: false });
 const AddToPipelineModal = dynamic(() => import("@/components/v2/AddToPipelineModal"), { ssr: false });
 
 interface Candidate {
@@ -21,6 +22,9 @@ interface Candidate {
 export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
   const [query, setQuery] = useState("");
   const [pipeOpen, setPipeOpen] = useState(false); // janela "Adicionar ao Pipeline" (só no visual v2)
+  const [reportOpen, setReportOpen] = useState(false); // janela "Gerar relatório"
+  const closeReport = useCallback(() => setReportOpen(false), []);
+  const [competitors, setCompetitors] = useState<NonNullable<AuditReport["competitors"]> | null>(null);
   const [loading, setLoading] = useState(false);
   const [notConfigured, setNotConfigured] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +56,9 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
       .catch(() => undefined);
     window.history.replaceState({}, "", "/auditoria");
   }, []);
+
+  // Outra empresa analisada: descarta os concorrentes da anterior.
+  useEffect(() => { setCompetitors(null); setReportOpen(false); }, [report]);
 
   // Sugestões em TEMPO REAL enquanto digita (igual ao GBP Check): busca
   // estabelecimentos por nome OU rua/bairro, priorizando o que está perto.
@@ -234,6 +241,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
             <>
               <button className="btn a" onClick={() => setPipeOpen(true)}>+ Adicionar ao Pipeline</button>
               <Link className="btn" href={`/propostas?cliente=${encodeURIComponent(pl.name)}`}>Gerar proposta</Link>
+              <button className="btn" onClick={() => setReportOpen(true)}>Gerar relatório</button>
             </>
           )}
         </PageHead>
@@ -344,7 +352,9 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
           </div>
         )}
 
-        {report && <Report v2 report={report} scanId={scanId} onReset={() => { setReport(null); setQuery(""); setFromExtension(false); }} />}
+        {report && <Report v2 report={report} scanId={scanId} onCompetitors={setCompetitors} onReset={() => { setReport(null); setQuery(""); setFromExtension(false); }} />}
+
+        {report && reportOpen && <ProspectReportModal report={report} competitors={competitors} onClose={closeReport} />}
 
         {report && pl && pipeOpen && (
           <AddToPipelineModal
@@ -528,7 +538,7 @@ function defaultNiche(place: AuditReport["place"]): string {
   return kw && city ? `${kw} em ${city}` : kw;
 }
 
-function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset: () => void; scanId: string | null; v2?: boolean }) {
+function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditReport; onReset: () => void; scanId: string | null; v2?: boolean; onCompetitors?: (c: NonNullable<AuditReport["competitors"]>) => void }) {
   const color =
     report.score >= 75 ? "text-brand-2" : report.score >= 50 ? "text-accent" : "text-red-400";
   const ring =
@@ -588,7 +598,7 @@ function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset:
           <PlaceCardV2 place={p} score={report.score} label={label} chip={chip} />
         </div>
 
-        {scanId && <Competitors v2 scanId={scanId} defaultKeyword={kw} />}
+        {scanId && <Competitors v2 onLoaded={onCompetitors} scanId={scanId} defaultKeyword={kw} />}
 
         <div className="row t3grid" style={{ gridTemplateColumns: report.priorities.length > 0 ? "1fr 1.3fr" : "1fr", alignItems: "start" }}>
           {report.priorities.length > 0 && (
@@ -707,7 +717,7 @@ function Report({ report, onReset, scanId, v2 }: { report: AuditReport; onReset:
   );
 }
 
-function Competitors({ scanId, defaultKeyword, v2 }: { scanId: string; defaultKeyword: string; v2?: boolean }) {
+function Competitors({ scanId, defaultKeyword, v2, onLoaded }: { scanId: string; defaultKeyword: string; v2?: boolean; onLoaded?: (c: NonNullable<AuditReport["competitors"]>) => void }) {
   const [c, setC] = useState<NonNullable<AuditReport["competitors"]> | null>(null);
   const [kw, setKw] = useState(defaultKeyword);
   const [busy, setBusy] = useState(false);
@@ -722,7 +732,7 @@ function Competitors({ scanId, defaultKeyword, v2 }: { scanId: string; defaultKe
       const res = await fetch("/api/extension/competitors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scanId, keyword: kw.trim() }) });
       const d = await res.json();
       if (!res.ok) { setErr(d.detail ?? d.error ?? "Não foi possível."); if (typeof d.credits === "number") setCredits(d.credits); return; }
-      setC(d.competitors); if (typeof d.credits === "number") setCredits(d.credits);
+      setC(d.competitors); onLoaded?.(d.competitors); if (typeof d.credits === "number") setCredits(d.credits);
     } finally { setBusy(false); }
   }
 
