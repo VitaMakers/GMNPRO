@@ -42,55 +42,21 @@
         ov = document.createElement("div");
         ov.id = "gmnpro-ov";
         ov.style.cssText = "position:fixed;z-index:2147483647;bottom:20px;left:20px;width:330px;background:#0f172a;color:#fff;border-radius:12px;padding:14px 16px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)";
-        ov.innerHTML = '<div style="font-weight:700;margin-bottom:6px">GMN Profile · Análise profunda</div><div data-m></div><div style="margin-top:8px;height:6px;background:#334155;border-radius:9px;overflow:hidden"><div data-b style="height:100%;width:0;background:#22C7B8;transition:width .4s"></div></div><div data-log style="margin-top:8px;max-height:168px;overflow:auto;font-size:11.5px;line-height:1.5;border-top:1px solid #334155;padding-top:6px;display:none"></div><div data-foot style="margin-top:6px;font-size:11px;color:#94a3b8">Pode levar 1 a 3 minutos. Não feche esta aba até terminar.</div>';
+        ov.innerHTML = '<div style="font-weight:700;margin-bottom:6px">GMN Profile · Análise profunda</div><div data-m></div><div style="margin-top:8px;height:6px;background:#334155;border-radius:9px;overflow:hidden"><div data-b style="height:100%;width:0;background:#22C7B8;transition:width .4s"></div></div><div style="margin-top:6px;font-size:11px;color:#94a3b8">Pode levar 1 a 3 minutos. Não feche esta aba até terminar.</div>';
         document.body.appendChild(ov);
       }
       ov.querySelector("[data-m]").textContent = msg;
       if (pct != null) ov.querySelector("[data-b]").style.width = Math.max(2, Math.min(100, pct)) + "%";
     } catch (e) {}
   }
-  // ---------- Diagnóstico (mostra etapa por etapa o que abriu/falhou) ----------
+  // Diagnóstico interno: vai junto no envio (deep.diag) para depuração; NÃO aparece na tela do cliente.
   const DIAG = [];
-  function dlog(step, ok, note) {
-    DIAG.push({ step, ok, note: note || "", t: Date.now() });
-    try {
-      if (!ov) return;
-      const box = ov.querySelector("[data-log]");
-      if (!box) return;
-      box.style.display = "block";
-      const icon = ok === true ? "✅" : ok === false ? "❌" : "⚪";
-      const row = document.createElement("div");
-      row.textContent = `${icon} ${step}${note ? " — " + note : ""}`;
-      row.style.color = ok === false ? "#fda4a4" : "#e2e8f0";
-      box.appendChild(row);
-      box.scrollTop = box.scrollHeight;
-    } catch (e) {}
-  }
-  function diagText() {
-    const name = (main()?.querySelector("h1")?.textContent || document.title || "").trim();
-    const lines = DIAG.map((d) => `${d.ok === true ? "OK " : d.ok === false ? "FALHOU " : "- "}${d.step}${d.note ? " — " + d.note : ""}`);
-    return `GMN Diagnóstico\nEmpresa: ${name}\nURL: ${location.href}\n${new Date().toLocaleString()}\n\n` + lines.join("\n");
-  }
+  function dlog(step, ok, note) { DIAG.push({ step, ok, note: note || "" }); }
   function progressEnd(msg, ok) {
     progress(msg, 100);
     const el = ov;
-    if (el) {
-      // Mantém o painel aberto com botão de copiar o diagnóstico.
-      try {
-        const foot = el.querySelector("[data-foot]");
-        if (foot) foot.innerHTML = "";
-        const btn = document.createElement("button");
-        btn.textContent = "📋 Copiar diagnóstico";
-        btn.style.cssText = "margin-top:8px;background:#22C7B8;color:#06281f;border:0;border-radius:8px;padding:7px 12px;font:700 12px system-ui;cursor:pointer";
-        btn.onclick = () => { navigator.clipboard.writeText(diagText()).then(() => { btn.textContent = "✅ Copiado — cole no chat"; }).catch(() => { btn.textContent = "Selecione e copie:"; const ta = document.createElement("textarea"); ta.value = diagText(); ta.style.cssText = "width:100%;height:120px;margin-top:6px;font-size:10px"; el.appendChild(ta); ta.select(); }); };
-        const close = document.createElement("button");
-        close.textContent = "Fechar";
-        close.style.cssText = "margin:8px 0 0 8px;background:#334155;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 12px system-ui;cursor:pointer";
-        close.onclick = () => el.remove();
-        el.appendChild(btn); el.appendChild(close);
-      } catch (e) {}
-    }
     ov = null;
+    setTimeout(() => el && el.remove(), ok ? 5000 : 9000);
   }
 
   // ---------- Utilidades de navegação ----------
@@ -702,7 +668,8 @@
         return;
       }
 
-      // --- Google Maps ---
+      // --- Google Maps --- (só quando há uma FICHA de empresa aberta)
+      if (!placeOpen()) return;
       const m = main();
       if (m) {
         const count = m.querySelector('button[aria-label*="avaliaç"],button[aria-label*="resenha"],button[aria-label*="review"],button[jsaction*="reviewChart"]');
@@ -717,8 +684,8 @@
           return;
         }
       }
-      // Ficha aberta mas sem ponto de ancoragem ainda → botão flutuante garantido.
-      if (/\/maps\/place\//.test(location.href)) floatBtn();
+      // Ficha aberta mas sem ponto de ancoragem → botão flutuante garantido.
+      floatBtn();
     } catch (e) {}
   }
 
