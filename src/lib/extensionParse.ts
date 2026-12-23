@@ -183,9 +183,10 @@ export function parseScrape(x: ExtScrape): ParsedProfile {
   // para confirmar só pela ficha pública); o servidor marca "não confirmado".
   const claimPromptSeen = /Reivindicar|Reivindique|É você o propriet|Seja o propriet|É o seu negócio/i.test(T);
   const verified = claimPromptSeen ? false : undefined;
-  // "Vista de rua e 360°" existe para quase toda ficha (Street View): só conta
-  // tour virtual / 360° próprio. Sem isso, não confirmamos (nem sim nem não).
-  const photos360 = /tour virtual|(^|\n)\s*360/i.test(MT) ? true : undefined;
+  // A aba de fotos ganha "360°" no nome (ex.: "Street View e 360°", "Tour virtual")
+  // quando há fotos 360° de verdade; só "Vista de rua"/"Street View" sem 360° não
+  // conta. MT é só a lista de abas da galeria, então procurar "360" nela é seguro.
+  const photos360 = /tour virtual|visita virtual|360/i.test(MT) ? true : undefined;
   const lastPost = (() => { const m = PT.match(/(há|faz)\s+([^\n.,]{1,20})/i); return m ? m[0] : undefined; })();
   const ownerReplies = (RT.match(/Resposta d[oa] propriet[áa]ri|Response from the owner/gi) || []).length;
   const reviewsSampled = (RT.match(/\b(há|faz)\s+\d|\d+\s+(dia|semana|mês|mes|ano)s?\s+atrás|ago\b/gi) || []).length || undefined;

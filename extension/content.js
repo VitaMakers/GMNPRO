@@ -448,7 +448,7 @@
     res.total = await countGallery();
     res.owner = await countChip(/^(do|pelo|por)\s+proprietario|^by owner|^from the owner/, "do proprietário");
     res.videos = await countChip(/^videos?$/, "vídeos");
-    res.has360 = res.chips.some((s) => /tour virtual|^360/i.test(norm(s))) || undefined;
+    res.has360 = res.chips.some((s) => /360|tour virtual|visita virtual/i.test(norm(s))) || undefined;
     // Volta para a ficha.
     await goBack();
     return res;
