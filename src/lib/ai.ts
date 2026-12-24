@@ -170,16 +170,18 @@ export async function summarizeReviews(
   }
 }
 
-async function complete(
+export async function complete(
   provider: Provider,
   system: string,
   user: string,
   apiKey?: string,
+  maxTokens = 1024,
+  temperature = 0.9,
 ): Promise<string> {
-  if (provider === "openai") return openaiReply(system, user, apiKey);
-  if (provider === "gemini") return geminiReply(system, user, apiKey);
-  if (provider === "groq") return groqReply(system, user, apiKey);
-  return claudeReply(system, user, apiKey);
+  if (provider === "openai") return openaiReply(system, user, apiKey, maxTokens, temperature);
+  if (provider === "gemini") return geminiReply(system, user, apiKey, maxTokens, temperature);
+  if (provider === "groq") return groqReply(system, user, apiKey, maxTokens, temperature);
+  return claudeReply(system, user, apiKey, maxTokens);
 }
 
 /** Gera ou melhora a descrição do perfil (campo "do estabelecimento" no Google). */
@@ -270,7 +272,7 @@ function extractJsonArray(text: string): Record<string, unknown>[] {
   return [];
 }
 
-async function claudeReply(system: string, user: string, apiKey?: string): Promise<string> {
+async function claudeReply(system: string, user: string, apiKey?: string, maxTokens = 1024): Promise<string> {
   const key = apiKey || process.env.ANTHROPIC_API_KEY;
   if (!key) {
     throw new Error("A chave do Claude (ANTHROPIC_API_KEY) não está configurada.");
@@ -278,7 +280,7 @@ async function claudeReply(system: string, user: string, apiKey?: string): Promi
   const client = new Anthropic({ apiKey: key });
   const res = await client.messages.create({
     model: CLAUDE_MODEL,
-    max_tokens: 1024,
+    max_tokens: maxTokens,
     system,
     messages: [{ role: "user", content: user }],
   });
@@ -293,7 +295,7 @@ async function claudeReply(system: string, user: string, apiKey?: string): Promi
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function geminiReply(system: string, user: string, apiKey?: string): Promise<string> {
+async function geminiReply(system: string, user: string, apiKey?: string, maxTokens = 1024, temperature = 0.9): Promise<string> {
   const key = apiKey || process.env.GEMINI_API_KEY;
   if (!key) {
     throw new Error("A chave do Gemini (GEMINI_API_KEY) não está configurada.");
@@ -301,7 +303,7 @@ async function geminiReply(system: string, user: string, apiKey?: string): Promi
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: user }] }],
-    generationConfig: { temperature: 0.9, maxOutputTokens: 1024 },
+    generationConfig: { temperature, maxOutputTokens: maxTokens },
   });
 
   let overloaded = false;
@@ -351,7 +353,7 @@ async function geminiReply(system: string, user: string, apiKey?: string): Promi
   );
 }
 
-async function groqReply(system: string, user: string, apiKey?: string): Promise<string> {
+async function groqReply(system: string, user: string, apiKey?: string, maxTokens = 1024, temperature = 0.9): Promise<string> {
   const key = apiKey || process.env.GROQ_API_KEY;
   if (!key) {
     throw new Error("A chave do Groq (GROQ_API_KEY) não está configurada.");
@@ -359,8 +361,10 @@ async function groqReply(system: string, user: string, apiKey?: string): Promise
   const payload = (model: string) =>
     JSON.stringify({
       model,
-      temperature: 0.9,
-      max_tokens: 1024,
+      // Textos longos (postagens): menos raciocínio oculto, para a resposta caber no limite.
+      ...(maxTokens > 1024 && model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+      temperature,
+      max_tokens: maxTokens,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -388,7 +392,7 @@ async function groqReply(system: string, user: string, apiKey?: string): Promise
   throw new Error(`Groq: ${lastErr}`);
 }
 
-async function openaiReply(system: string, user: string, apiKey?: string): Promise<string> {
+async function openaiReply(system: string, user: string, apiKey?: string, maxTokens = 1024, temperature = 0.9): Promise<string> {
   const key = apiKey || process.env.OPENAI_API_KEY;
   if (!key) {
     throw new Error("A chave do ChatGPT (OPENAI_API_KEY) não está configurada.");
@@ -398,8 +402,8 @@ async function openaiReply(system: string, user: string, apiKey?: string): Promi
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({
       model: OPENAI_MODEL,
-      temperature: 0.9,
-      max_tokens: 1024,
+      temperature,
+      max_tokens: maxTokens,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
