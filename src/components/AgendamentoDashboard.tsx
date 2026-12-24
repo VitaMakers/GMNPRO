@@ -11,6 +11,7 @@ import GalleryVerifier from "@/components/GalleryVerifier";
 import { ProfileChip } from "@/components/v2/ShellV2";
 import { PageHead, Seg, ProfileLogo } from "@/components/v2/ui";
 import IaPostsModal, { loadVoice } from "@/components/v2/IaPostsModal";
+import CropPhotoModal from "@/components/v2/CropPhotoModal";
 import { localDay } from "@/lib/aiPosts";
 import "@/components/v2/avag.css";
 
@@ -300,6 +301,18 @@ export default function AgendamentoDashboard({
   const [iaMsg, setIaMsg] = useState(false);
   const [iaOpen, setIaOpen] = useState(false);
   const [iaBusy, setIaBusy] = useState(false);
+  const [ideas, setIdeas] = useState<string[]>([]);
+  const [ideaSeed, setIdeaSeed] = useState(0);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [fileUrl, setFileUrl] = useState("");
+  // Prévia ao vivo da foto escolhida (só com a IA de postagens ligada).
+  useEffect(() => {
+    if (!iaPosts || !file) return setFileUrl("");
+    const u = URL.createObjectURL(file);
+    setFileUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file, iaPosts]);
+  useEffect(() => setIdeas([]), [profile]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // v2: chegou da Geotag ("Criar post com esta foto") — abre o formulário já
@@ -473,8 +486,7 @@ export default function AgendamentoDashboard({
     const approveAll = () => {
       if (window.confirm(`Você já leu os textos e conferiu as fotos? ${futureDrafts.length} postagens de "${locationTitle(active ?? "")}" serão publicadas no Google nas datas marcadas.`)) approve(futureDrafts);
     };
-    const writeWithIa = async () => {
-      if (!iaPosts) return setIaMsg(true);
+    const callIa = async (body: Record<string, unknown>) => {
       setFormError("");
       setFormMsg("");
       if (!profile.trim()) return setFormError("Escolha o perfil antes de usar a IA.");
@@ -484,17 +496,20 @@ export default function AgendamentoDashboard({
         const res = await fetch("/api/ai/posts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "single", location: profile, idea: summary, voice }),
+          body: JSON.stringify({ location: profile, voice, ...body }),
         });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(j.detail || "A IA não respondeu agora. Tente de novo.");
-        setSummary(j.text);
+        if (body.mode === "ideas") setIdeas(j.ideas ?? []);
+        else { setSummary(j.text); setIdeas([]); }
       } catch (e) {
         setFormError(e instanceof Error ? e.message : "A IA não respondeu agora. Tente de novo.");
       } finally {
         setIaBusy(false);
       }
     };
+    const writeWithIa = () => (iaPosts ? callIa({ mode: "single", idea: summary }) : setIaMsg(true));
+    const getIdeas = () => { setIdeaSeed(ideaSeed + 1); callIa({ mode: "ideas", seed: ideaSeed }); };
 
     // ── calendário ──
     const cur = new Date(cursor);
@@ -613,6 +628,10 @@ export default function AgendamentoDashboard({
             onClose={() => setIaOpen(false)}
             onCreated={loadPosts}
           />
+        )}
+
+        {cropOpen && (file || keepMedia) && (
+          <CropPhotoModal src={file ?? keepMedia!} onClose={() => setCropOpen(false)} onDone={(f) => { setFile(f); setCropOpen(false); }} />
         )}
 
         {drafts.length > 0 && active && (
@@ -856,11 +875,20 @@ export default function AgendamentoDashboard({
                     />
                     <div style={{ marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <button type="button" className="btn l xbtn" onClick={writeWithIa} disabled={iaBusy}>{iaBusy ? "Escrevendo…" : iaPosts && summary.trim() ? "Melhorar com IA" : "Escrever com IA"}</button>
+                      {iaPosts && <button type="button" className="btn l xbtn" onClick={getIdeas} disabled={iaBusy}>{ideas.length ? "Outras ideias" : "Ideias prontas"}</button>}
                       <button type="button" className="btn l xbtn" onClick={() => fileRef.current?.click()} style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {file ? `Foto: ${file.name.length > 22 ? `${file.name.slice(0, 20)}…` : file.name} ✓` : keepMedia ? "Trocar foto" : "+ Foto"}
                       </button>
                       <Link href="/geotag" className="btn l xbtn">Preparar foto na Geotag</Link>
                     </div>
+                    {ideas.length > 0 && (
+                      <div style={{ marginTop: 8, display: "grid", gap: 5 }}>
+                        <span className="lab" style={{ fontSize: 11 }}>Clique em uma ideia e a IA escreve o texto:</span>
+                        {ideas.map((x) => (
+                          <button key={x} type="button" className="btn l xbtn" disabled={iaBusy} style={{ whiteSpace: "normal", textAlign: "left", justifyContent: "flex-start", fontWeight: 500, borderRadius: 12 }} onClick={() => callIa({ mode: "single", idea: x })}>{x}</button>
+                        ))}
+                      </div>
+                    )}
                     {iaMsg && <div className="lab" style={{ fontSize: 11, marginTop: 6 }}>Escrever o post com IA: disponível na próxima etapa.</div>}
                     {(file || keepMedia) && (
                       <div className="lab" style={{ fontSize: 11, marginTop: 6, display: "flex", alignItems: "center", gap: 8 }}>
@@ -871,6 +899,9 @@ export default function AgendamentoDashboard({
                         <span>{file ? "Imagem JPG, PNG ou WEBP, até 10 MB." : "Usando a foto atual do post."}</span>
                         {!file && keepMedia && editPost?.status === "draft" && (
                           <button type="button" className="xbtn" style={{ background: "none", border: 0, color: "var(--mut)", textDecoration: "underline", fontSize: 11 }} onClick={() => setKeepMedia(null)}>Tirar foto</button>
+                        )}
+                        {iaPosts && (
+                          <button type="button" className="xbtn" style={{ background: "none", border: 0, color: "var(--acc)", textDecoration: "underline", fontSize: 11 }} onClick={() => setCropOpen(true)}>Enquadrar</button>
                         )}
                         {file && (
                           <button type="button" className="xbtn" style={{ background: "none", border: 0, color: "var(--mut)", textDecoration: "underline", fontSize: 11 }} onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}>
@@ -893,6 +924,23 @@ export default function AgendamentoDashboard({
                       </label>
                     )}
                   </>
+                )}
+
+                {iaPosts && !photoEdit && (summary.trim() || fileUrl || keepMedia) && (
+                  <div data-previa>
+                    <span className="fl">Prévia (o Google pode mostrar um pouco diferente)</span>
+                    <div style={{ marginTop: 5, borderRadius: 14, overflow: "hidden", border: "1px solid var(--line)", background: "var(--sub)" }}>
+                      {(fileUrl || keepMedia) && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={fileUrl || keepMedia || ""} alt="" style={{ display: "block", width: "100%", aspectRatio: "4 / 3", objectFit: "cover" }} />
+                      )}
+                      <div style={{ padding: "10px 12px 12px" }}>
+                        <b style={{ fontSize: 12, fontWeight: 600 }}>{profile ? locationTitle(profile) : "Seu perfil"}</b>
+                        <p style={{ fontSize: 12, lineHeight: 1.5, marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{summary}</p>
+                        {ctaType && <span style={{ display: "inline-block", marginTop: 8, fontSize: 12, fontWeight: 600, color: "var(--acc)" }}>{ctaLabel(ctaType)}</span>}
+                      </div>
+                    </div>
+                  </div>
                 )}
 
                 <span className="fl">Data e hora</span>

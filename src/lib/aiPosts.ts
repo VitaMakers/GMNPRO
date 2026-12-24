@@ -9,7 +9,16 @@ export interface BrandVoice {
   publico?: string;
   diferenciais?: string;
   evitar?: string;
+  /** Usar emoji nos textos (no máximo 2). Padrão: sem. */
+  emoji?: boolean;
 }
+
+/** Tons prontos (um clique). A pessoa também pode escrever o dela. */
+export const TONES = [
+  { label: "Próximo", tom: "próximo e acolhedor, como conversa com um cliente conhecido" },
+  { label: "Sério", tom: "profissional e direto" },
+  { label: "Vendedor", tom: "focado em convidar para o próximo passo, sem exagero nem pressão" },
+];
 
 export interface PostFacts {
   businessName: string;
@@ -189,7 +198,7 @@ export function buildPostsPrompt(
     "- Use só o que está nos FATOS e no assunto de cada post. Não invente preço, desconto, prazo, garantia, prêmio, tempo de mercado, número de clientes, horário, marca, forma de pagamento, produto, sabor, tamanho, material, etapa do serviço nem serviço.",
     "- Não diga o que o serviço 'inclui', 'oferece' ou 'conta com' se isso não estiver escrito nos FATOS. Prefira falar da necessidade do cliente.",
     "- Se faltar informação, escreva de forma simples, sem preencher com suposição.",
-    "- Não escreva telefone, endereço, link, hashtag nem emoji.",
+    `- Não escreva telefone, endereço, link nem hashtag. ${voice.emoji ? "Use 1 emoji por post, 2 no máximo." : "Não use emoji."}`,
     "",
     "JEITO DE ESCREVER:",
     "- Como uma pessoa da empresa falaria com um cliente. Frases curtas e concretas. De 200 a 550 caracteres por post.",
@@ -219,7 +228,7 @@ export function buildPostsPrompt(
 }
 
 /** Lê a resposta da IA; devolve os textos na ordem pedida ("" quando faltou). */
-export function parsePosts(raw: string, count: number): string[] {
+export function parsePosts(raw: string, count: number, emoji = false): string[] {
   const out = Array<string>(count).fill("");
   const a = raw.indexOf("["), b = raw.lastIndexOf("]");
   if (a < 0 || b <= a) return out;
@@ -227,14 +236,16 @@ export function parsePosts(raw: string, count: number): string[] {
     const arr = JSON.parse(raw.slice(a, b + 1)) as { n?: unknown; texto?: unknown }[];
     arr.forEach((x, i) => {
       const n = Number(x?.n) || i + 1;
-      if (n >= 1 && n <= count && typeof x?.texto === "string") out[n - 1] = cleanPost(x.texto);
+      if (n >= 1 && n <= count && typeof x?.texto === "string") out[n - 1] = cleanPost(x.texto, emoji);
     });
   } catch { /* resposta fora do formato: tratada como vazia */ }
   return out;
 }
 
-export function cleanPost(t: string): string {
-  return t.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/[ \t]+/g, " ").replace(/ +([.,!?])/g, "$1").trim();
+const EMOJI = /\p{Extended_Pictographic}(?:[\u{FE0F}\u{1F3FB}-\u{1F3FF}]|\u{200D}\p{Extended_Pictographic})*/gu;
+export function cleanPost(t: string, emoji = false): string {
+  let n = 0;
+  return t.replace(EMOJI, (e) => (emoji && ++n <= 2 ? e : "")).replace(/[ \t]+/g, " ").replace(/ +([.,!?])/g, "$1").trim();
 }
 
 // ───────────── Filtro de qualidade ─────────────
@@ -346,4 +357,32 @@ export function parseFactCheck(raw: string, count: number): (string | null)[] {
     }
   } catch { /* fora do formato: ninguém passa */ }
   return out;
+}
+
+// ───────────── Ideias prontas ─────────────
+
+/**
+ * Ideias de assunto montadas só com dados do perfil (sem IA: não gasta cota
+ * nem inventa). `seed` troca as sugestões a cada pedido.
+ */
+export function postIdeas(facts: PostFacts, voice: BrandVoice, hasReviews: boolean, now: Date, seed = 0): string[] {
+  const subjects = facts.services.length ? facts.services : facts.keywords;
+  const difs = (voice.diferenciais ?? "").split(/[\n;]+/).map((x) => x.trim()).filter(Boolean);
+  const angles = [
+    (x: string) => `Quando vale a pena procurar: ${x}`,
+    (x: string) => `Dúvida comum de cliente sobre: ${x}`,
+    (x: string) => `Como se preparar antes de: ${x}`,
+    (x: string) => `Um cuidado simples ligado a: ${x}`,
+  ];
+  const out: string[] = [];
+  const date = upcomingDate(now.toISOString());
+  if (date) out.push(`${date.nome}: o que combina com a nossa empresa`);
+  if (difs.length) out.push(`Por que isto faz parte do nosso atendimento: ${difs[seed % difs.length]}`);
+  for (let i = 0; i < subjects.length * angles.length && out.length < 5; i++) {
+    const idea = angles[(i + seed) % angles.length](subjects[(i + seed) % subjects.length]);
+    if (!out.includes(idea)) out.push(idea);
+  }
+  if (!out.length && facts.category) out.push(`O que faz uma empresa de ${facts.category.toLowerCase()}`);
+  if (hasReviews) out.push("Agradecer aos clientes que avaliaram a empresa");
+  return out.slice(0, 6);
 }

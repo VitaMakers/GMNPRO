@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Modal, Seg } from "./ui";
 import { v2Create, v2List, v2Update } from "@/lib/v2store";
-import { buildSlots, type BrandVoice } from "@/lib/aiPosts";
+import { TONES, buildSlots, type BrandVoice } from "@/lib/aiPosts";
 
 type SavedVoice = BrandVoice & { location: string };
 
@@ -63,7 +63,7 @@ export default function IaPostsModal({ onClose, location, title, busyDays, onCre
     setErr("");
     setBusy(true);
     try {
-      const data: SavedVoice = { location, tom: voice.tom, publico: voice.publico, diferenciais: voice.diferenciais, evitar: voice.evitar };
+      const data: SavedVoice = { location, tom: voice.tom, publico: voice.publico, diferenciais: voice.diferenciais, evitar: voice.evitar, emoji: voice.emoji === true };
       if (voiceId) await v2Update("brand_voice", voiceId, data);
       else setVoiceId((await v2Create("brand_voice", data)).id);
 
@@ -120,7 +120,12 @@ export default function IaPostsModal({ onClose, location, title, busyDays, onCre
           <textarea className="inp xinp" rows={3} maxLength={1000} value={voice.diferenciais ?? ""} onChange={set("diferenciais")} placeholder={"Ex.: Atendimento em libras\nEstacionamento próprio"} /></label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: "0 10px" }}>
           <label><span className="fl">Tom da marca</span>
-            <input className="inp xinp" maxLength={200} value={voice.tom ?? ""} onChange={set("tom")} placeholder="Ex.: descontraído, sem gírias" /></label>
+            <input className="inp xinp" maxLength={200} value={voice.tom ?? ""} onChange={set("tom")} placeholder="Escolha abaixo ou escreva" />
+            <span style={{ display: "flex", gap: 5, marginTop: 5, flexWrap: "wrap" }}>
+              {TONES.map((t) => (
+                <button key={t.label} type="button" className={`btn xbtn ${voice.tom === t.tom ? "a" : "l"}`} style={{ padding: "5px 11px", fontSize: 11 }} aria-pressed={voice.tom === t.tom} onClick={() => setVoice((v) => ({ ...v, tom: v.tom === t.tom ? "" : t.tom }))}>{t.label}</button>
+              ))}
+            </span></label>
           <label><span className="fl">Quem são os clientes</span>
             <input className="inp xinp" maxLength={300} value={voice.publico ?? ""} onChange={set("publico")} placeholder="Ex.: famílias do bairro" /></label>
         </div>
@@ -138,6 +143,7 @@ export default function IaPostsModal({ onClose, location, title, busyDays, onCre
           <label><input type="checkbox" checked={usePhotos} onChange={(e) => setUsePhotos(e.target.checked)} /> Sugerir fotos da galeria do perfil</label>
           <label><input type="checkbox" checked={useReviews} onChange={(e) => setUseReviews(e.target.checked)} /> Usar trechos de avaliações 5 estrelas</label>
           <label><input type="checkbox" checked={useDates} onChange={(e) => setUseDates(e.target.checked)} /> Aproveitar datas comemorativas</label>
+          <label><input type="checkbox" checked={voice.emoji === true} onChange={(e) => setVoice((v) => ({ ...v, emoji: e.target.checked }))} /> Usar emoji (1 ou 2 por texto)</label>
         </div>
       </fieldset>
       <button type="button" className="btn a xbtn" style={{ marginTop: 14 }} onClick={create} disabled={busy || !ready || !slots.length}>

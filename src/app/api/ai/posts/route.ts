@@ -11,7 +11,7 @@ import { listReviewsFull } from "@/lib/google/reviews";
 import { fetchPostPhotos, fetchProfileBasics, type GalleryPhoto } from "@/lib/google/postFacts";
 import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import {
-  buildFactCheckPrompt, buildPostsPrompt, checkPost, norm, parseFactCheck, parsePosts, planPosts, postLimit, similarity,
+  buildFactCheckPrompt, buildPostsPrompt, checkPost, norm, parseFactCheck, parsePosts, planPosts, postIdeas, postLimit, similarity,
   type BrandVoice, type PlanItem, type PostFacts,
 } from "@/lib/aiPosts";
 
@@ -29,6 +29,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice
  * IA de postagens.
  *  - mode "month": escreve os posts das datas pedidas e grava como RASCUNHO.
  *  - mode "single": escreve um texto e só devolve (não grava).
+ *  - mode "ideas": sugere assuntos com os dados do perfil (não usa IA nem conta no limite).
  * Nunca publica: o publicador ignora rascunho, e só a pessoa aprova na tela.
  */
 export async function POST(request: Request) {
@@ -42,7 +43,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const location = str(body.location, 200);
   if (!location) return NextResponse.json({ error: "sem_local", detail: "Escolha o perfil." }, { status: 400 });
-  const single = body.mode === "single";
+  const ideas = body.mode === "ideas";
+  const single = body.mode === "single" || ideas;
 
   const now = Date.now();
   const slots = single ? [new Date(now).toISOString()] : (Array.isArray(body.slots) ? body.slots : [])
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
   if (!slots.length) return NextResponse.json({ error: "sem_datas", detail: "Nenhuma data livre para criar postagens." }, { status: 400 });
 
   const v = (body.voice ?? {}) as Record<string, unknown>;
-  const voice: BrandVoice = { tom: str(v.tom, 200), publico: str(v.publico, 300), diferenciais: str(v.diferenciais, 1000), evitar: str(v.evitar, 300) };
+  const voice: BrandVoice = { tom: str(v.tom, 200), publico: str(v.publico, 300), diferenciais: str(v.diferenciais, 1000), evitar: str(v.evitar, 300), emoji: v.emoji === true };
 
   // O perfil precisa ser desta conta.
   const [{ data: loc }, { data: settings }, usage] = await Promise.all([
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
   ]);
   if (!loc) return NextResponse.json({ error: "sem_local", detail: "Perfil não encontrado nesta conta." }, { status: 404 });
   const limit = postLimit(access.tier ?? "essencial");
-  if (usage + slots.length > limit) {
+  if (!ideas && usage + slots.length > limit) {
     return NextResponse.json({ error: "limite", detail: `O limite do mês é de ${limit} textos com IA e você já usou ${usage}. Restam ${Math.max(0, limit - usage)}.` }, { status: 429 });
   }
 
@@ -74,7 +76,7 @@ export async function POST(request: Request) {
   const usedMedia = new Set<string>();
   try {
     const token = await getValidAccessToken(supabase, user.id);
-    const wantReviews = !single && body.useReviews === true;
+    const wantReviews = ideas || (!single && body.useReviews === true);
     const [basics, services, live, saved, revs, gallery] = await Promise.all([
       fetchProfileBasics(token, location),
       getServiceItems(token, location),
@@ -107,6 +109,10 @@ export async function POST(request: Request) {
   } catch (e) {
     console.error("[ai/posts] google:", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "google", detail: friendlyGoogleError(e) }, { status: 502 });
+  }
+
+  if (ideas) {
+    return NextResponse.json({ ok: true, ideas: postIdeas(facts, voice, reviews.length > 0, new Date(now), Math.max(0, Math.floor(Number(body.seed) || 0)) % 1000) });
   }
 
   const idea = str(body.idea, 1000);
@@ -161,7 +167,7 @@ export async function POST(request: Request) {
         bannedWords: settings?.banned_words ?? "", recent: others, problems: todo.map((i) => reasons[i]),
       });
       try {
-        const got = parsePosts(await ask(system, prompt), items.length);
+        const got = parsePosts(await ask(system, prompt), items.length, voice.emoji);
         const passed: number[] = []; // posições em `todo` aprovadas no filtro
         got.forEach((text, k) => {
           const i = todo[k];
