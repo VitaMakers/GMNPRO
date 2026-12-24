@@ -10,6 +10,8 @@ import { useActiveProfile, initActiveProfile } from "@/lib/profileStore";
 import GalleryVerifier from "@/components/GalleryVerifier";
 import { ProfileChip } from "@/components/v2/ShellV2";
 import { PageHead, Seg, ProfileLogo } from "@/components/v2/ui";
+import IaPostsModal, { loadVoice } from "@/components/v2/IaPostsModal";
+import { localDay } from "@/lib/aiPosts";
 import "@/components/v2/avag.css";
 
 type Topic = "STANDARD" | "EVENT" | "OFFER";
@@ -76,11 +78,14 @@ export default function AgendamentoDashboard({
   googleEmail,
   connected,
   v2,
+  iaPosts = false,
 }: {
   userEmail: string;
   googleEmail: string | null;
   connected: boolean;
   v2?: boolean;
+  /** IA de postagens (em teste): ver src/lib/features.ts. */
+  iaPosts?: boolean;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -293,6 +298,8 @@ export default function AgendamentoDashboard({
   const [editPostId, setEditPostId] = useState<string | null>(null);
   const [keepMedia, setKeepMedia] = useState<string | null>(null);
   const [iaMsg, setIaMsg] = useState(false);
+  const [iaOpen, setIaOpen] = useState(false);
+  const [iaBusy, setIaBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // v2: chegou da Geotag ("Criar post com esta foto") — abre o formulário já
@@ -409,17 +416,17 @@ export default function AgendamentoDashboard({
                 cta_type: ctaType || null,
                 cta_url: ctaUrl.trim() || null,
                 scheduled_at: new Date(when).toISOString(),
-                ...(mediaUrl ? { media_url: mediaUrl } : {}),
+                ...(mediaUrl ? { media_url: mediaUrl } : editPost.status === "draft" && !keepMedia ? { media_url: null } : {}),
               };
           // Só altera o que ainda está agendado (não mexe em post já publicado).
-          const { error } = await supabase.from("scheduled_posts").update(patch).eq("id", editPost.id).eq("status", "scheduled");
+          const { error } = await supabase.from("scheduled_posts").update(patch).eq("id", editPost.id).eq("status", editPost.status === "draft" ? "draft" : "scheduled");
           if (error) throw error;
           const id = editPost.id;
           setEditPostId(null);
           clearForm();
           await loadPosts();
           setViewId(id);
-          setFormMsg(`Alterações salvas. Publicação em ${quando}.`);
+          setFormMsg(editPost.status === "draft" ? "Rascunho salvo. Só será publicado depois que você aprovar." : `Alterações salvas. Publicação em ${quando}.`);
         } else {
           const { error } = await supabase.from("scheduled_posts").insert({
             user_id: user.id,
@@ -448,6 +455,45 @@ export default function AgendamentoDashboard({
       if (!window.confirm("Excluir este agendamento?")) return;
       setViewId(null);
       await removePost(id);
+    };
+
+    // ── IA de postagens (em teste) ──
+    const drafts = iaPosts ? shownPosts.filter((p) => p.status === "draft") : [];
+    const futureDrafts = drafts.filter((p) => +new Date(p.scheduled_at) > Date.now());
+    const approve = async (list: Post[]) => {
+      setFormError("");
+      setFormMsg("");
+      const ids = list.filter((p) => +new Date(p.scheduled_at) > Date.now()).map((p) => p.id);
+      if (!ids.length) return setFormError("A data deste rascunho já passou. Edite e escolha uma nova.");
+      const { data, error } = await supabase.from("scheduled_posts").update({ status: "scheduled" }).in("id", ids).eq("status", "draft").select("id");
+      if (error || !data?.length) return setFormError("Não foi possível aprovar agora. Tente de novo.");
+      setFormMsg(data.length === 1 ? "Aprovada. Será publicada automaticamente no horário." : `${data.length} postagens aprovadas. Serão publicadas automaticamente nos horários.`);
+      await loadPosts();
+    };
+    const approveAll = () => {
+      if (window.confirm(`Você já leu os textos e conferiu as fotos? ${futureDrafts.length} postagens de "${locationTitle(active ?? "")}" serão publicadas no Google nas datas marcadas.`)) approve(futureDrafts);
+    };
+    const writeWithIa = async () => {
+      if (!iaPosts) return setIaMsg(true);
+      setFormError("");
+      setFormMsg("");
+      if (!profile.trim()) return setFormError("Escolha o perfil antes de usar a IA.");
+      setIaBusy(true);
+      try {
+        const { voice } = await loadVoice(profile);
+        const res = await fetch("/api/ai/posts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "single", location: profile, idea: summary, voice }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.detail || "A IA não respondeu agora. Tente de novo.");
+        setSummary(j.text);
+      } catch (e) {
+        setFormError(e instanceof Error ? e.message : "A IA não respondeu agora. Tente de novo.");
+      } finally {
+        setIaBusy(false);
+      }
     };
 
     // ── calendário ──
@@ -532,6 +578,9 @@ export default function AgendamentoDashboard({
               { value: "lista", label: "Lista" },
             ]}
           />
+          {iaPosts && connected && active && (
+            <button type="button" className="btn a xbtn" onClick={() => setIaOpen(true)}>Criar postagens do mês</button>
+          )}
           <button
             type="button"
             className="btn xbtn"
@@ -552,6 +601,27 @@ export default function AgendamentoDashboard({
                 <a href="/api/google/connect" className="btn a xbtn">Reconectar o Google (marque a permissão)</a>
               </div>
             )}
+          </div>
+        )}
+
+        {iaOpen && active && (
+          <IaPostsModal
+            key={active}
+            location={active}
+            title={locationTitle(active)}
+            busyDays={new Set(shownPosts.filter((p) => p.status !== "failed").map((p) => localDay(new Date(p.scheduled_at))))}
+            onClose={() => setIaOpen(false)}
+            onCreated={loadPosts}
+          />
+        )}
+
+        {drafts.length > 0 && active && (
+          <div className="g" style={{ marginBottom: 14, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div style={{ flex: 1, minWidth: 220, fontSize: 12.5, lineHeight: 1.5 }}>
+              <b style={{ fontWeight: 600 }}>{drafts.length} {drafts.length === 1 ? "rascunho espera" : "rascunhos esperam"} sua aprovação.</b> Rascunho não é publicado. Clique em cada um para ler, editar ou aprovar.
+            </div>
+            <button type="button" className="btn l xbtn" onClick={() => { setViewId(drafts[0].id); setEditPostId(null); }}>Revisar o primeiro</button>
+            {futureDrafts.length > 1 && <button type="button" className="btn a xbtn" onClick={approveAll}>Aprovar todos</button>}
           </div>
         )}
 
@@ -651,7 +721,7 @@ export default function AgendamentoDashboard({
                         {items.slice(0, maxPerDay).map((p) => (
                           <u
                             key={p.id}
-                            className={[p.status === "published" ? "d" : p.status === "failed" ? "e" : p.kind === "photo" ? "f" : "", viewId === p.id ? "sel" : ""].filter(Boolean).join(" ") || undefined}
+                            className={[p.status === "published" ? "d" : p.status === "failed" ? "e" : p.status === "draft" ? "r" : p.kind === "photo" ? "f" : "", viewId === p.id ? "sel" : ""].filter(Boolean).join(" ") || undefined}
                             title={`${statusLabel(p)} · ${postLabel(p)}`}
                             onClick={(e) => { e.stopPropagation(); setViewId(p.id); setEditPostId(null); }}
                           >
@@ -675,6 +745,7 @@ export default function AgendamentoDashboard({
                   <span><i className="lgd" style={{ background: "rgba(124,58,237,.3)" }} /> Foto da Geotag</span>
                   <span><i className="lgd" style={{ background: "var(--dark)" }} /> Publicado</span>
                   <span><i className="lgd" style={{ background: "rgba(225,29,72,.35)" }} /> Falhou</span>
+                  {iaPosts && <span><i className="lgd" style={{ background: "rgba(217,119,6,.4)" }} /> Rascunho</span>}
                   {loading && <span>Carregando…</span>}
                 </div>
               </>
@@ -721,14 +792,17 @@ export default function AgendamentoDashboard({
                   )}
                   {viewPost.error && <div className="xnote b" style={{ marginTop: 10 }}>{viewPost.error}</div>}
                   {formMsg && <div className="xnote" style={{ marginTop: 10 }}>{formMsg}</div>}
+                  {iaPosts && formError && <div className="xnote b" role="alert" style={{ marginTop: 10 }}>{formError}</div>}
                   <div style={{ display: "flex", gap: 6, marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12, flexWrap: "wrap" }}>
+                    {viewPost.status === "draft" && <button type="button" className="btn a xbtn" onClick={() => approve([viewPost])}>Aprovar e agendar</button>}
+                    {viewPost.status === "draft" && <button type="button" className="btn l xbtn" onClick={() => startEdit(viewPost)}>Editar</button>}
                     {viewPost.status === "scheduled" && (
                       <button type="button" className="btn a xbtn" onClick={() => startEdit(viewPost)}>
                         {viewPost.kind === "photo" ? "Editar horário" : "Editar post"}
                       </button>
                     )}
                     {viewPost.kind !== "photo" && <button type="button" className="btn l xbtn" onClick={() => duplicate(viewPost)}>Duplicar</button>}
-                    {(viewPost.status === "scheduled" || viewPost.status === "failed") && (
+                    {viewPost.status !== "published" && (
                       <button type="button" className="btn l xbtn" style={{ marginLeft: "auto", color: "#be123c" }} onClick={() => removeV2(viewPost.id)}>Excluir</button>
                     )}
                   </div>
@@ -781,7 +855,7 @@ export default function AgendamentoDashboard({
                       onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                     />
                     <div style={{ marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      <button type="button" className="btn l xbtn" onClick={() => setIaMsg(true)}>Escrever com IA</button>
+                      <button type="button" className="btn l xbtn" onClick={writeWithIa} disabled={iaBusy}>{iaBusy ? "Escrevendo…" : iaPosts && summary.trim() ? "Melhorar com IA" : "Escrever com IA"}</button>
                       <button type="button" className="btn l xbtn" onClick={() => fileRef.current?.click()} style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {file ? `Foto: ${file.name.length > 22 ? `${file.name.slice(0, 20)}…` : file.name} ✓` : keepMedia ? "Trocar foto" : "+ Foto"}
                       </button>
@@ -795,6 +869,9 @@ export default function AgendamentoDashboard({
                           <img src={keepMedia} alt="" style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover" }} />
                         ) : null}
                         <span>{file ? "Imagem JPG, PNG ou WEBP, até 10 MB." : "Usando a foto atual do post."}</span>
+                        {!file && keepMedia && editPost?.status === "draft" && (
+                          <button type="button" className="xbtn" style={{ background: "none", border: 0, color: "var(--mut)", textDecoration: "underline", fontSize: 11 }} onClick={() => setKeepMedia(null)}>Tirar foto</button>
+                        )}
                         {file && (
                           <button type="button" className="xbtn" style={{ background: "none", border: 0, color: "var(--mut)", textDecoration: "underline", fontSize: 11 }} onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}>
                             Remover

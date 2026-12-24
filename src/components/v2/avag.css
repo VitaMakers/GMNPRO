@@ -21,6 +21,8 @@
 .v2 .cal u{cursor:pointer}
 .v2 .cal u.e{background:rgba(225,29,72,.16);color:#be123c}
 .v2.dk .cal u.e{color:#fb7185}
+.v2 .cal u.r{background:rgba(217,119,6,.16);color:#b45309;border:1px dashed currentColor}
+.v2.dk .cal u.r{color:#fbbf24}
 .v2 .cal u.sel{outline:2px solid var(--acc2)}
 .v2 .cal.wk div{min-height:230px}
 .v2 .cal.wk div.h{min-height:0}

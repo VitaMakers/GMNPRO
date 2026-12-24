@@ -5,6 +5,7 @@ import { getAccess } from "@/lib/access";
 import AgendamentoDashboard from "@/components/AgendamentoDashboard";
 import ShellV2 from "@/components/v2/ShellV2";
 import { isUiV2, shellProps } from "@/lib/uiV2";
+import { hasFeature } from "@/lib/features";
 
 export const metadata = {
   title: "Agendamento de Postagens — GMN Profile",
@@ -30,7 +31,7 @@ export default async function AgendamentoPage() {
   if (isUiV2(access)) {
     return (
       <ShellV2 {...shellProps(access, user)}>
-        <AgendamentoDashboard userEmail={user.email ?? ""} googleEmail={connection?.google_email ?? null} connected={connected} v2 />
+        <AgendamentoDashboard userEmail={user.email ?? ""} googleEmail={connection?.google_email ?? null} connected={connected} v2 iaPosts={hasFeature(user.email, "ia_posts")} />
       </ShellV2>
     );
   }
