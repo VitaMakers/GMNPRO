@@ -63,7 +63,7 @@ export default function IaPostsModal({ onClose, location, title, busyDays, onCre
     setErr("");
     setBusy(true);
     try {
-      const data: SavedVoice = { location, tom: voice.tom, publico: voice.publico, diferenciais: voice.diferenciais, evitar: voice.evitar, emoji: voice.emoji === true };
+      const data: SavedVoice = { location, tom: voice.tom, publico: voice.publico, diferenciais: voice.diferenciais, evitar: voice.evitar, emoji: voice.emoji === true, exemplo: voice.exemplo };
       if (voiceId) await v2Update("brand_voice", voiceId, data);
       else setVoiceId((await v2Create("brand_voice", data)).id);
 
@@ -116,8 +116,8 @@ export default function IaPostsModal({ onClose, location, title, busyDays, onCre
           <span className="lab">{slots.length} postagens{slots.length ? `, de ${slots[0].toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} a ${slots[slots.length - 1].toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : ""}</span>
         </div>
 
-        <label><span className="fl">Diferenciais da empresa (só o que é verdade, um por linha)</span>
-          <textarea className="inp xinp" rows={3} maxLength={1000} value={voice.diferenciais ?? ""} onChange={set("diferenciais")} placeholder={"Ex.: Atendimento em libras\nEstacionamento próprio"} /></label>
+        <label><span className="fl">Coisas reais da empresa (só o que é verdade, uma por linha)</span>
+          <textarea className="inp xinp" rows={3} maxLength={1000} value={voice.diferenciais ?? ""} onChange={set("diferenciais")} placeholder={"Ex.: Mostramos a peça velha antes de trocar\nO dono atende no balcão desde a abertura\nEstacionamento próprio"} /></label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: "0 10px" }}>
           <label><span className="fl">Tom da marca</span>
             <input className="inp xinp" maxLength={200} value={voice.tom ?? ""} onChange={set("tom")} placeholder="Escolha abaixo ou escreva" />
@@ -129,6 +129,8 @@ export default function IaPostsModal({ onClose, location, title, busyDays, onCre
           <label><span className="fl">Quem são os clientes</span>
             <input className="inp xinp" maxLength={300} value={voice.publico ?? ""} onChange={set("publico")} placeholder="Ex.: famílias do bairro" /></label>
         </div>
+        <label><span className="fl">Um texto escrito por você (opcional, deixa bem menos com cara de IA)</span>
+          <textarea className="inp xinp" rows={3} maxLength={1200} value={voice.exemplo ?? ""} onChange={set("exemplo")} placeholder="Cole uma mensagem ou legenda sua. A IA imita o seu jeito de falar, não as informações." style={{ resize: "vertical" }} /></label>
         <label><span className="fl">O que evitar</span>
           <input className="inp xinp" maxLength={300} value={voice.evitar ?? ""} onChange={set("evitar")} placeholder="Ex.: não falar de preço" /></label>
 
