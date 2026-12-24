@@ -112,7 +112,7 @@ export default function PerfilGoogle(p: PerfilGoogleProps) {
             {score != null && (
               <div className="ml-auto shrink-0 text-right">
                 <div className="flex items-center justify-end gap-2.5">
-                  <span className="text-[15px]" style={{ color: "#1f2430" }}>Força do perfil</span>
+                  <span className="text-[15px]" style={{ color: "#1f2430" }}>Nota GMN</span>
                   <svg viewBox="0 0 30 30" width="30" height="30">
                     <circle cx="15" cy="15" r="11" fill="none" stroke="#e5e7eb" strokeWidth="5" />
                     <circle cx="15" cy="15" r="11" fill="none" stroke={ringCol} strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - score / 100)} transform="rotate(-90 15 15)" />

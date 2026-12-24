@@ -2,14 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { AuditReport } from "@/lib/audit";
+import { isIncomplete, type AuditReport } from "@/lib/audit";
 import { buildProspectSnapshot, isPartial, PROSPECT_SECTIONS, type ProspectSection } from "@/lib/prospectReport";
 import ProspectReport, { type ProspectBranding } from "@/components/ProspectReport";
 
 /** Janela "Gerar relatório": escolhe as seções, vê a prévia, gera link ou PDF. */
 export default function ProspectReportModal({ report, competitors, onClose }: { report: AuditReport; competitors: AuditReport["competitors"] | null; onClose: () => void }) {
+  const incomplete = isIncomplete(report.place);
+  // Só dados básicos: a nota começa desmarcada.
   const partial = isPartial(report);
-  // Nota parcial costuma sair alta demais: começa desmarcada.
   const [on, setOn] = useState<Record<ProspectSection, boolean>>(() => Object.fromEntries(PROSPECT_SECTIONS.map((s) => [s.key, s.key === "nota" ? !partial : true])) as Record<ProspectSection, boolean>);
   const [branding, setBranding] = useState<ProspectBranding | null>(null);
   const [code, setCode] = useState("");
@@ -30,7 +31,7 @@ export default function ProspectReportModal({ report, competitors, onClose }: { 
   }, [onClose]);
 
   const hasComp = !!competitors?.list?.length;
-  const selected = useMemo(() => PROSPECT_SECTIONS.map((s) => s.key).filter((k) => on[k] && (k !== "concorrentes" || hasComp)), [on, hasComp]);
+  const selected = useMemo(() => PROSPECT_SECTIONS.map((s) => s.key).filter((k) => on[k] && (k !== "concorrentes" || hasComp) && (k !== "nota" || !incomplete)), [on, hasComp, incomplete]);
   const snapshot = useMemo(() => buildProspectSnapshot(report, competitors, selected), [report, competitors, selected]);
 
   async function share() {
@@ -57,13 +58,15 @@ export default function ProspectReportModal({ report, competitors, onClose }: { 
     <div className="pr-ov" role="dialog" aria-modal="true" aria-label="Gerar relatório">
       <aside className="pr-side">
         <div className="pr-side-head"><h2>Gerar relatório</h2><button className="pr-close" onClick={onClose}>Fechar</button></div>
-        {partial && <p className="pr-warn">A leitura deste perfil foi parcial, então a nota pode estar mais alta que o real. Por isso ela começa desmarcada.</p>}
+        {incomplete && <p className="pr-warn">A leitura deste perfil ficou incompleta, por isso o relatório sai sem nota. Rode a análise de novo com a extensão atualizada para incluir.</p>}
+        {partial && <p className="pr-warn">Esta análise usa só dados básicos, então a nota pode estar mais alta que o real. Por isso ela começa desmarcada.</p>}
         {PROSPECT_SECTIONS.map((s) => {
-          const off = s.key === "concorrentes" && !hasComp;
+          const noComp = s.key === "concorrentes" && !hasComp;
+          const off = noComp || (s.key === "nota" && incomplete);
           return (
             <label key={s.key} className={`pr-opt${off ? " off" : ""}`}>
               <input type="checkbox" disabled={off} checked={on[s.key] && !off} onChange={(e) => { setOn((v) => ({ ...v, [s.key]: e.target.checked })); setLink(""); }} />
-              <span>{s.label}{off && <small>Feche esta janela e clique em &ldquo;Ver concorrentes&rdquo; na análise para incluir.</small>}</span>
+              <span>{s.label}{noComp && <small>Feche esta janela e clique em &ldquo;Ver concorrentes&rdquo; na análise para incluir.</small>}</span>
             </label>
           );
         })}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import type { AuditReport, CheckResult, PlaceData } from "@/lib/audit";
+import { checkOrigin, checkSource, isIncomplete, type AuditReport, type CheckResult, type PlaceData } from "@/lib/audit";
 import { extensionUrl } from "@/lib/extensionUrl";
 import Link from "next/link";
 import { PageHead, initialsOf } from "@/components/v2/ui";
@@ -227,7 +227,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
     const pl = report?.place;
     const fracos = report ? report.checks.filter((c) => c.status !== "ok" && !c.unknown).length : 0;
     const motivo = pl ? [
-      report!.score >= 75 ? "perfil bom" : report!.score >= 50 ? "perfil razoável" : "perfil fraco",
+      isIncomplete(pl) ? "análise incompleta" : report!.score >= 75 ? "perfil bom" : report!.score >= 50 ? "perfil razoável" : "perfil fraco",
       pl.website ? null : "sem site",
       typeof pl.reviewCount === "number" ? (pl.reviewCount < 20 ? "poucas avaliações" : `${pl.reviewCount.toLocaleString("pt-BR")} avaliações`) : null,
     ].filter(Boolean).join(", ") : "";
@@ -258,7 +258,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
             <div style={{ flex: 1 }}>
               <b style={{ fontSize: 13, fontWeight: 500 }}>Quer dados ainda mais profundos?</b>
               <div className="lab" style={{ fontSize: 11.5, lineHeight: 1.5, marginTop: 4 }}>
-                Instale a extensão do Chrome (opcional) para a Pré-análise ler também posts, perguntas e respostas e atributos direto da página do Google.
+                Instale a extensão do Chrome (opcional) para a Pré-análise ler também datas de fotos, respostas a avaliações, postagens e atributos direto da página do Google.
               </div>
             </div>
             <a className="btn l" href={extUrl || "/extensao"} target={extUrl ? "_blank" : undefined} rel="noopener noreferrer">Instalar extensão</a>
@@ -343,7 +343,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
 
         {report && fromExtension && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-            <span className="cp" style={{ whiteSpace: "normal" }}>Pré-análise profunda via extensão do Chrome: inclui posts, perguntas/respostas e atributos</span>
+            <span className="cp" style={{ whiteSpace: "normal" }}>Pré-análise profunda via extensão do Chrome: inclui avaliações, fotos, postagens e atributos</span>
             {report.confirmed ? (
               <span className="cp" style={{ whiteSpace: "normal" }}>Dados confirmados pela API oficial do Google (Maps)</span>
             ) : (
@@ -365,10 +365,10 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
               empresa: pl.name,
               telefone: pl.phone,
               placeId: pl.placeId,
-              nota: leadScore({ score: report.score, hasWebsite: !!pl.website, reviews: typeof pl.reviewCount === "number" ? pl.reviewCount : null, rating: typeof pl.rating === "number" && pl.rating > 0 ? pl.rating : null }),
+              nota: leadScore({ score: isIncomplete(pl) ? null : report.score, hasWebsite: !!pl.website, reviews: typeof pl.reviewCount === "number" ? pl.reviewCount : null, rating: typeof pl.rating === "number" && pl.rating > 0 ? pl.rating : null }),
               notaMotivo: motivo,
               obs: [
-                `Pré-análise: nota do perfil ${report.score}/100 (${fracos} ponto(s) a melhorar).`,
+                isIncomplete(pl) ? `Pré-análise incompleta, sem nota (${fracos} ponto(s) a melhorar já identificados).` : `Pré-análise: nota do perfil ${report.score}/100 (${fracos} ponto(s) a melhorar).`,
                 report.priorities.length ? `O que melhorar: ${report.priorities.slice(0, 5).join(" | ")}` : "",
                 pl.placeId ? `Link da pré-análise: /auditoria?placeId=${pl.placeId}` : "",
               ].filter(Boolean).join("\n"),
@@ -505,7 +505,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
       {report && fromExtension && (
         <div className="space-y-2">
           <div className="rounded-xl border border-brand/30 bg-brand/5 p-3 text-xs text-brand-2">
-            🧩 Pré-análise profunda via extensão do Chrome — inclui posts, perguntas/respostas e atributos.
+            🧩 Pré-análise profunda via extensão do Chrome — inclui avaliações, fotos, postagens e atributos.
           </div>
           {report.confirmed ? (
             <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
@@ -539,21 +539,23 @@ function defaultNiche(place: AuditReport["place"]): string {
 }
 
 function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditReport; onReset: () => void; scanId: string | null; v2?: boolean; onCompetitors?: (c: NonNullable<AuditReport["competitors"]>) => void }) {
-  const color =
+  const color = isIncomplete(report.place) ? "text-muted" :
     report.score >= 75 ? "text-brand-2" : report.score >= 50 ? "text-accent" : "text-red-400";
-  const ring =
+  const ring = isIncomplete(report.place) ? "#6b7280" :
     report.score >= 75 ? "#34a853" : report.score >= 50 ? "#fbbc05" : "#f87171";
 
   const p = report.place;
   const hasCoords = typeof p.lat === "number" && typeof p.lng === "number";
-  const label = report.score >= 75 ? "Bom" : report.score >= 50 ? "Razoável" : "Fraco";
+  const incomplete = isIncomplete(p);
+  const label = incomplete ? "Incompleta" : report.score >= 75 ? "Bom" : report.score >= 50 ? "Razoável" : "Fraco";
 
   if (v2) {
-    const tone = report.score >= 75 ? "#059669" : report.score >= 50 ? "#d97706" : "#e11d48";
-    const chip = report.score >= 75 ? "cp" : report.score >= 50 ? "cp w" : "cp b";
+    const tone = incomplete ? "#6b7280" : report.score >= 75 ? "#059669" : report.score >= 50 ? "#d97706" : "#e11d48";
+    const chip = incomplete ? "cp w" : report.score >= 75 ? "cp" : report.score >= 50 ? "cp w" : "cp b";
     const kw = defaultNiche(p);
     return (
       <>
+        {incomplete && <IncompleteNote />}
         <div className="row t3grid" style={{ gridTemplateColumns: "1.1fr 1fr", alignItems: "start" }}>
           <div>
             <div className="g" style={{ marginBottom: 14, padding: 12 }}>
@@ -575,10 +577,13 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
                 <div className="lab" style={{ fontSize: 10.5, textAlign: "left" }}>Desempenho do perfil</div>
                 <svg viewBox="0 0 220 122" style={{ width: "80%", display: "block", margin: "10px auto 0" }}>
                   <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke="var(--track)" strokeWidth="24" />
-                  <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke={tone} strokeWidth="24" strokeDasharray="277" strokeDashoffset={277 - (277 * Math.max(0, Math.min(100, report.score))) / 100} />
+                  <path d="M22 112 A88 88 0 0 1 198 112" fill="none" stroke={tone} strokeWidth="24" strokeDasharray="277" strokeDashoffset={277 - (277 * (incomplete ? 0 : Math.max(0, Math.min(100, report.score)))) / 100} />
                 </svg>
-                <div style={{ marginTop: -36, fontSize: 30, color: tone }}>{report.score}</div>
+                <div style={{ marginTop: -36, fontSize: 30, color: tone }}>{incomplete ? "Sem nota" : report.score}</div>
                 <span className={chip}>{label.toUpperCase()}</span>
+                {!incomplete && report.cap && <div className="lab" style={{ fontSize: 11.5, lineHeight: 1.45, marginTop: 8 }}>Nota limitada a {report.cap.max}: {report.cap.reasons.join(", ")}.</div>}
+                {!incomplete && !!report.fill?.total && <div style={{ fontSize: 12, marginTop: 8 }} title={report.fill.missing.length ? `Falta: ${report.fill.missing.join(", ")}` : undefined}><b style={{ fontWeight: 500 }}>Preenchimento: {report.fill.done} de {report.fill.total}</b> itens que o Google pede</div>}
+                {!incomplete && <div className="lab" style={{ fontSize: 10.5, lineHeight: 1.45, marginTop: 6 }}>Critério GMN. Não é a &ldquo;Força do perfil&rdquo; do Google, que mede só o preenchimento e aparece apenas para o dono.</div>}
               </div>
               <div className="g">
                 <h3>Pontuação Detalhada</h3>
@@ -595,7 +600,7 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
               </div>
             </div>
           </div>
-          <PlaceCardV2 place={p} score={report.score} label={label} chip={chip} />
+          <PlaceCardV2 place={p} score={incomplete ? null : report.score} label={label} chip={chip} />
         </div>
 
         {scanId && <Competitors v2 onLoaded={onCompetitors} scanId={scanId} defaultKeyword={kw} />}
@@ -632,6 +637,7 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
 
   return (
     <div className="space-y-6">
+      {incomplete && <IncompleteNote />}
       {/* Mapa + card detalhado do perfil (pré-análise) */}
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <div className="overflow-hidden rounded-3xl border border-border bg-white card-soft">
@@ -658,8 +664,8 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
         <div className="flex flex-col items-center rounded-3xl border border-border bg-white p-6 card-soft">
           <p className="font-display text-lg font-bold">Pontuação Geral</p>
           <p className="text-xs text-muted">Desempenho do perfil</p>
-          <Gauge value={report.score} />
-          <p className="-mt-2 text-4xl font-bold" style={{ color: ring }}>{report.score}</p>
+          <Gauge value={incomplete ? 0 : report.score} />
+          <p className="-mt-2 text-4xl font-bold" style={{ color: ring }}>{incomplete ? "Sem nota" : report.score}</p>
           <span className="mt-2 rounded-full border px-4 py-1 text-xs font-bold uppercase tracking-wide" style={{ borderColor: `${ring}66`, background: `${ring}14`, color: ring }}>{label}</span>
         </div>
         <div className="rounded-3xl border border-border bg-white p-6 card-soft">
@@ -713,6 +719,14 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
       >
         ← Analisar outra empresa
       </button>
+    </div>
+  );
+}
+
+function IncompleteNote() {
+  return (
+    <div role="status" style={{ background: "#fffbeb", border: "1px solid #fcd34d", color: "#78350f", borderRadius: 14, padding: "12px 16px", marginBottom: 14, fontSize: 13, lineHeight: 1.5 }}>
+      <b>Análise incompleta: sem nota.</b> A extensão não conseguiu ler todas as seções da ficha, e uma nota calculada assim sairia alta demais. Entre na sua conta Google, abra a empresa no Google Maps e analise de novo com a versão mais recente da extensão.
     </div>
   );
 }
@@ -957,7 +971,7 @@ function PlaceCard({
         {/* Nota */}
         <div className="flex justify-end pt-3">
           <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: `${ring}1a`, color: ring }}>
-            Nota {score} · {label}
+            {isIncomplete(place) ? "Análise incompleta" : `Nota ${score} · ${label}`}
           </span>
         </div>
 
@@ -1159,7 +1173,7 @@ function CompRowV2({ x, pos }: { x: CompItem; pos?: number }) {
   );
 }
 
-function PlaceCardV2({ place, score, label, chip }: { place: PlaceData; score: number; label: string; chip: string }) {
+function PlaceCardV2({ place, score, label, chip }: { place: PlaceData; score: number | null; label: string; chip: string }) {
   const operational = place.businessStatus === "OPERATIONAL" || !place.businessStatus;
   const photoSrc = place.photoUrl
     ? place.photoUrl
@@ -1174,7 +1188,7 @@ function PlaceCardV2({ place, score, label, chip }: { place: PlaceData; score: n
         <span className="lgo" style={{ width: 54, height: 54, borderWidth: 3, position: "absolute", top: -28, left: 16, ...(photoSrc ? { backgroundImage: `url(${photoSrc})` } : {}) }}>
           {photoSrc ? null : initialsOf(place.name)}
         </span>
-        <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 10 }}><span className={chip}>Nota {score} · {label}</span></div>
+        <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 10 }}><span className={chip}>{score == null ? "Análise incompleta" : `Nota ${score} · ${label}`}</span></div>
         <div style={{ fontSize: 18, fontWeight: 500, marginTop: 4 }}>{place.name}</div>
         {typeof place.rating === "number" && place.rating > 0 && (
           <div style={{ fontSize: 12.5 }}>
@@ -1234,7 +1248,9 @@ function CheckRowV2({ c }: { c: CheckResult }) {
       <span className={dot} style={c.unknown ? { background: "var(--line)", color: "var(--mut)" } : undefined}>{c.unknown ? "?" : c.status === "ok" ? "✓" : c.status === "warn" ? "!" : "×"}</span>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-          <b style={{ fontSize: 13 }}>{c.label}</b>
+          <b style={{ fontSize: 13 }}>{c.label} {checkSource(c.key)
+            ? <a className="lab" href={checkSource(c.key)} target="_blank" rel="noopener noreferrer" title="Ver na Central de Ajuda do Google" style={{ fontSize: 10.5, fontWeight: 400, textDecoration: "underline" }}>{checkOrigin(c.key)}</a>
+            : <small className="lab" style={{ fontSize: 10.5, fontWeight: 400 }}>{checkOrigin(c.key)}</small>}</b>
           {c.unknown
             ? <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.4, color: "var(--mut)" }}>não confirmado</span>
             : <span>{c.points}/{c.maxPoints}</span>}

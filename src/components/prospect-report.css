@@ -30,6 +30,7 @@
 .pr th{text-align:left;color:#6b7280;font-weight:500;padding:7px 10px 7px 0;border-bottom:1px solid #d1d5db}
 .pr td{padding:8px 10px 8px 0;border-bottom:1px solid #eef0f2;vertical-align:top;overflow-wrap:anywhere}
 .pr tr{break-inside:avoid}
+.pr-org{display:block;font-size:11.5px;color:#6b7280;font-weight:400;margin-top:2px}
 .pr-me td{font-weight:700;color:var(--pr-accent)}
 .pr footer{border-top:1px solid #e5e7eb;padding-top:16px;font-size:12px;color:#6b7280}
 .pr-page{min-height:100vh;background:#f3f4f6;padding:20px 0 40px}

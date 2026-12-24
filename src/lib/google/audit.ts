@@ -89,25 +89,6 @@ async function getAttributes(token: string, accountLocation: string): Promise<nu
   }
 }
 
-/** Perguntas e respostas (Q&A) do perfil. */
-async function getQandA(
-  token: string,
-  accountLocation: string,
-): Promise<{ total: number; answered: number } | null> {
-  try {
-    const loc = locationId(accountLocation);
-    const data = await getJson<{ questions?: { totalAnswerCount?: number }[] }>(
-      `https://mybusinessqanda.googleapis.com/v1/${loc}/questions?pageSize=30`,
-      token,
-    );
-    const qs = data.questions ?? [];
-    const answered = qs.filter((q) => (q.totalAnswerCount ?? 0) > 0).length;
-    return { total: qs.length, answered };
-  } catch {
-    return null;
-  }
-}
-
 interface MediaItem {
   locationAssociation?: { category?: string };
   createTime?: string;
@@ -279,7 +260,8 @@ export async function runProfileAudit(
       .filter(Boolean) as string[];
     profile.secondaryCategories = secList;
     const sec = secList.length;
-    auto.cat_secundarias = { done: sec > 0, detail: sec ? `${sec} categoria(s)` : undefined };
+    // Não ter é aceitável: o Google pede o menor número possível de categorias.
+    auto.cat_secundarias = { done: true, detail: sec ? `${sec} categoria(s)` : "nenhuma (não é obrigatório)" };
     const addrLine = (d.storefrontAddress?.addressLines ?? []).join(", ");
     const city = [d.storefrontAddress?.locality, d.storefrontAddress?.administrativeArea].filter(Boolean).join(" - ");
     profile.address = [addrLine, city].filter(Boolean).join(", ");
@@ -322,15 +304,6 @@ export async function runProfileAudit(
   // Atributos (endpoint separado)
   const attrCount = await getAttributes(token, accountLocation);
   if (attrCount >= 0) auto.atributos = { done: attrCount > 0, detail: attrCount ? `${attrCount} atributo(s)` : "nenhum" };
-
-  // Q&A
-  const qa = await getQandA(token, accountLocation);
-  if (qa) {
-    auto.qa = {
-      done: qa.total > 0 && qa.answered > 0,
-      detail: qa.total ? `${qa.answered}/${qa.total} respondidas` : "sem perguntas",
-    };
-  }
 
   // Fotos
   try {

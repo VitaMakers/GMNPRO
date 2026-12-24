@@ -1116,7 +1116,6 @@ const V2_ACTIONS: Record<string, { label: string; href: string }> = {
   responder: { label: "Responder", href: "/avaliacoes" },
   nota: { label: "Ver avaliações", href: "/avaliacoes" },
   volume: { label: "Pedir avaliações", href: "/cards" },
-  qa: { label: "Ver perguntas", href: "/avaliacoes" },
 };
 
 function ScoreHistoryV2({ history }: { history: { score: number; analyzed_at: string }[] }) {

@@ -923,7 +923,7 @@ export default function DesempenhoV2({ locations, isAgency = false }: { location
               <div className="g">
                 <div className="hd">
                   <div>
-                    <h3>Força do perfil</h3>
+                    <h3>Nota do perfil (GMN)</h3>
                     <div className="lab" style={{ fontSize: 10.5 }}>Média de {scored.length} cliente{scored.length === 1 ? "" : "s"} analisado{scored.length === 1 ? "" : "s"}</div>
                   </div>
                   <Link href="/auditoria" className="rb ic" style={{ width: 32, height: 32 }} title="Ver análise completa" aria-label="Ver análise completa"><Arrow /></Link>
