@@ -258,7 +258,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
             <div style={{ flex: 1 }}>
               <b style={{ fontSize: 13, fontWeight: 500 }}>Quer dados ainda mais profundos?</b>
               <div className="lab" style={{ fontSize: 11.5, lineHeight: 1.5, marginTop: 4 }}>
-                Instale a extensão do Chrome (opcional) para a Pré-análise ler também posts, perguntas e respostas e atributos direto da página do Google.
+                Instale a extensão do Chrome (opcional) para a Pré-análise ler também datas de fotos, respostas a avaliações, postagens e atributos direto da página do Google.
               </div>
             </div>
             <a className="btn l" href={extUrl || "/extensao"} target={extUrl ? "_blank" : undefined} rel="noopener noreferrer">Instalar extensão</a>
@@ -343,7 +343,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
 
         {report && fromExtension && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-            <span className="cp" style={{ whiteSpace: "normal" }}>Pré-análise profunda via extensão do Chrome: inclui posts, perguntas/respostas e atributos</span>
+            <span className="cp" style={{ whiteSpace: "normal" }}>Pré-análise profunda via extensão do Chrome: inclui avaliações, fotos, postagens e atributos</span>
             {report.confirmed ? (
               <span className="cp" style={{ whiteSpace: "normal" }}>Dados confirmados pela API oficial do Google (Maps)</span>
             ) : (
@@ -505,7 +505,7 @@ export default function AuditTool({ v2 }: { v2?: boolean } = {}) {
       {report && fromExtension && (
         <div className="space-y-2">
           <div className="rounded-xl border border-brand/30 bg-brand/5 p-3 text-xs text-brand-2">
-            🧩 Pré-análise profunda via extensão do Chrome — inclui posts, perguntas/respostas e atributos.
+            🧩 Pré-análise profunda via extensão do Chrome — inclui avaliações, fotos, postagens e atributos.
           </div>
           {report.confirmed ? (
             <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
