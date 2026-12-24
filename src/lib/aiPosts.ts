@@ -227,18 +227,34 @@ export function buildPostsPrompt(
   return { system, user };
 }
 
+/**
+ * Objetos JSON de uma resposta da IA. Lê um por um porque os modelos às vezes
+ * põem colchete a mais, texto em volta ou deixam o último objeto cortado.
+ */
+export function readObjects(raw: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  let depth = 0, start = -1, quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (quoted) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"' && depth > 0) quoted = true;
+    else if (c === "{") { if (depth++ === 0) start = i; }
+    else if (c === "}" && depth > 0 && --depth === 0) {
+      try { out.push(JSON.parse(raw.slice(start, i + 1))); } catch { /* objeto inválido: fica de fora */ }
+    }
+  }
+  return out;
+}
+
 /** Lê a resposta da IA; devolve os textos na ordem pedida ("" quando faltou). */
 export function parsePosts(raw: string, count: number, emoji = false): string[] {
   const out = Array<string>(count).fill("");
-  const a = raw.indexOf("["), b = raw.lastIndexOf("]");
-  if (a < 0 || b <= a) return out;
-  try {
-    const arr = JSON.parse(raw.slice(a, b + 1)) as { n?: unknown; texto?: unknown }[];
-    arr.forEach((x, i) => {
-      const n = Number(x?.n) || i + 1;
-      if (n >= 1 && n <= count && typeof x?.texto === "string") out[n - 1] = cleanPost(x.texto, emoji);
-    });
-  } catch { /* resposta fora do formato: tratada como vazia */ }
+  readObjects(raw).forEach((x, i) => {
+    const n = Number(x.n) || i + 1;
+    if (n >= 1 && n <= count && typeof x.texto === "string") out[n - 1] = cleanPost(x.texto, emoji);
+  });
   return out;
 }
 
@@ -337,25 +353,23 @@ export function buildFactCheckPrompt(texts: string[], items: PlanItem[], facts: 
       ...items.filter((p) => p.kind === "oferta" || p.kind === "livre").map((p) => `Informado pela própria empresa (é FATO, inclusive preço e condição): ${p.assunto}`),
       "\nPOSTS:",
       ...texts.map((t, i) => `${i + 1}. Assunto informado pela empresa: ${items[i].assunto}.${items[i].review ? ` Avaliação real: """${items[i].review}"""` : ""}\nTexto: """${t}"""`),
-      `\nResponda APENAS com um array JSON com ${texts.length} objeto(s): [{"n":1,"inventado":["trecho inventado"]}]. Use lista vazia quando não houver nada inventado.`,
+      `\nResponda APENAS com um array JSON com ${texts.length} objeto(s): [{"n":1,"inventado":["trecho inventado"]}]. Devolva sempre um objeto por post. Post sem nada inventado: {"n":1,"inventado":[]}. Nunca responda só [].`,
     ].join("\n"),
   };
 }
 
+/** Motivo usado quando a conferência não respondeu sobre o texto. */
+export const UNCHECKED = "não foi possível conferir os fatos";
+
 /** Uma resposta por texto: null = conferido e limpo; texto = motivo. Sem resposta válida, NÃO passa. */
 export function parseFactCheck(raw: string, count: number): (string | null)[] {
-  const out = Array<string | null>(count).fill("não foi possível conferir os fatos");
-  const a = raw.indexOf("["), b = raw.lastIndexOf("]");
-  if (a < 0 || b <= a) return out;
-  try {
-    const arr = JSON.parse(raw.slice(a, b + 1)) as { n?: unknown; inventado?: unknown }[];
-    for (const x of arr) {
-      const n = Number(x?.n);
-      if (!(n >= 1 && n <= count) || !Array.isArray(x.inventado)) continue;
-      const bad = x.inventado.map(String).filter((s) => s.trim());
-      out[n - 1] = bad.length ? `a empresa não informou: "${bad.slice(0, 3).join('"; "').slice(0, 220)}"` : null;
-    }
-  } catch { /* fora do formato: ninguém passa */ }
+  const out = Array<string | null>(count).fill(UNCHECKED);
+  for (const x of readObjects(raw)) {
+    const n = Number(x.n);
+    if (!(n >= 1 && n <= count) || !Array.isArray(x.inventado)) continue;
+    const bad = x.inventado.map(String).filter((s) => s.trim());
+    out[n - 1] = bad.length ? `a empresa não informou: "${bad.slice(0, 3).join('"; "').slice(0, 220)}"` : null;
+  }
   return out;
 }
 

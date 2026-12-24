@@ -11,7 +11,7 @@ import { listReviewsFull } from "@/lib/google/reviews";
 import { fetchPostPhotos, fetchProfileBasics, type GalleryPhoto } from "@/lib/google/postFacts";
 import { friendlyGoogleError } from "@/lib/google/friendlyError";
 import {
-  buildFactCheckPrompt, buildPostsPrompt, checkPost, norm, parseFactCheck, parsePosts, planPosts, postIdeas, postLimit, similarity,
+  UNCHECKED, buildFactCheckPrompt, buildPostsPrompt, checkPost, norm, parseFactCheck, parsePosts, planPosts, postIdeas, postLimit, similarity,
   type BrandVoice, type PlanItem, type PostFacts,
 } from "@/lib/aiPosts";
 
@@ -129,38 +129,50 @@ export async function POST(request: Request) {
   });
   if (single && idea) plan = [{ slot: slots[0], kind: "livre", assunto: idea }];
 
-  // Provedor: a chave do cliente, se houver; senão a do sistema.
+  // Provedores em ordem: a chave do cliente, a chave só das postagens (opcional)
+  // e a do sistema. Se um falhar (chave vencida, cota), o próximo assume.
   let key: string | undefined;
   if (settings?.api_key) { try { key = decryptSecret(settings.api_key); } catch { key = undefined; } }
-  const own = !!settings?.provider && !!key;
-  // Chave só das postagens (opcional): sem ela, a cota da IA é a mesma das
-  // respostas automáticas, por isso há teto de chamadas e pausa no limite.
-  const dedicated = PROVIDERS.includes(process.env.IA_POSTS_PROVIDER as Provider) && !!process.env.IA_POSTS_API_KEY;
-  const provider = own ? (settings!.provider as Provider) : dedicated ? (process.env.IA_POSTS_PROVIDER as Provider) : systemProvider();
-  const apiKey = own ? key : dedicated ? process.env.IA_POSTS_API_KEY : undefined;
+  const sources: { provider: Provider; apiKey?: string; own?: boolean }[] = [];
+  if (settings?.provider && key) sources.push({ provider: settings.provider as Provider, apiKey: key, own: true });
+  if (PROVIDERS.includes(process.env.IA_POSTS_PROVIDER as Provider) && process.env.IA_POSTS_API_KEY) {
+    sources.push({ provider: process.env.IA_POSTS_PROVIDER as Provider, apiKey: process.env.IA_POSTS_API_KEY });
+  }
+  sources.push({ provider: systemProvider() });
 
-  let calls = single ? 4 : 4 + Math.ceil(plan.length / BATCH) * 4;
+  // Sem chave própria, a cota é a mesma das respostas automáticas: por isso há
+  // teto de chamadas e pausa quando o limite por minuto estoura.
+  let calls = single ? 8 : 4 + Math.ceil(plan.length / BATCH) * 6;
   let waits = 2;
   const ask = async (system: string, prompt: string, temperature?: number): Promise<string> => {
-    if (calls <= 0) throw new Error("teto de chamadas atingido");
     calls--;
-    try {
-      return await complete(provider, system, prompt, apiKey, MAX_TOKENS, temperature);
-    } catch (e) {
-      const limited = /\b429\b|rate limit|sobrecarregado/i.test(e instanceof Error ? e.message : "");
-      if (!limited || waits <= 0 || Date.now() - now > 200000) throw e;
+    for (;;) {
+      let limited = false;
+      let last: unknown;
+      for (const src of [...sources]) {
+        try {
+          return await complete(src.provider, system, prompt, src.apiKey, MAX_TOKENS, temperature);
+        } catch (e) {
+          last = e;
+          const why = aiFailure(e);
+          console.error(`[ai/posts] ${src.provider}${src.own ? " (chave do perfil)" : ""}: ${why}`);
+          if (why === "limite") limited = true;
+          // Chave recusada ou modelo inexistente não melhora na próxima chamada.
+          else if (why !== "instavel" && sources.length > 1) sources.splice(sources.indexOf(src), 1);
+        }
+      }
+      if (!limited || waits <= 0 || Date.now() - now > 200000) throw last;
       waits--;
       await new Promise((ok) => setTimeout(ok, 30000));
-      return ask(system, prompt, temperature);
     }
   };
 
   const texts = Array<string>(plan.length).fill("");
   const reasons = Array<string>(plan.length).fill("");
-  let aiError = "";
+  let aiError: AiFailure | "" = "";
   for (let start = 0; start < plan.length; start += BATCH) {
     let todo = plan.map((_, i) => i).slice(start, start + BATCH);
-    for (let attempt = 0; attempt < 4 && todo.length; attempt++) {
+    for (let attempt = 0; attempt < 4 && todo.length && calls >= 2; attempt++) {
       const items = todo.map((i) => plan[i]);
       const others = [...texts.filter(Boolean), ...recent];
       const { system, user: prompt } = buildPostsPrompt(items, facts, voice, {
@@ -178,15 +190,19 @@ export async function POST(request: Request) {
         // Segunda conferência: nada que a empresa não tenha informado.
         if (passed.length) {
           const fc = buildFactCheckPrompt(passed.map((k) => got[k]), passed.map((k) => items[k]), facts, voice);
-          const verdicts = parseFactCheck(await ask(fc.system, fc.user, 0), passed.length);
+          let verdicts = parseFactCheck(await ask(fc.system, fc.user, 0), passed.length);
+          // Resposta ilegível não é culpa do texto: confere de novo antes de reescrever.
+          if (verdicts.includes(UNCHECKED) && calls > 0) {
+            const again = parseFactCheck(await ask(fc.system, fc.user, 0.3), passed.length);
+            verdicts = verdicts.map((x, j) => (x === UNCHECKED ? again[j] : x));
+          }
           passed.forEach((k, j) => {
             reasons[todo[k]] = verdicts[j] ?? "";
             if (verdicts[j] === null) texts[todo[k]] = got[k];
           });
         }
       } catch (e) {
-        aiError = e instanceof Error ? e.message : String(e);
-        console.error("[ai/posts] ia:", aiError);
+        aiError = aiFailure(e);
         break;
       }
       todo = todo.filter((i) => !texts[i]);
@@ -198,7 +214,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       error: "sem_texto",
       detail: aiError
-        ? "A IA não respondeu agora. Tente de novo em alguns minutos."
+        ? AI_FAILURE_TEXT[aiError]
         : `Nenhum texto passou na conferência (${reasons.find(Boolean) ?? "sem resposta"}). Dê mais detalhes da empresa e tente de novo.`,
     }, { status: 502 });
   }
@@ -261,6 +277,22 @@ async function copyPhoto(supabase: SupabaseClient, userId: string, photo: Galler
   } catch {
     return null;
   }
+}
+
+type AiFailure = "limite" | "chave" | "modelo" | "instavel";
+const AI_FAILURE_TEXT: Record<AiFailure, string> = {
+  limite: "A cota gratuita da IA acabou por enquanto (código IA-1). Tente de novo mais tarde.",
+  chave: "A chave da IA foi recusada ou não está configurada (código IA-2). Fale com o suporte.",
+  modelo: "O modelo de IA configurado não está disponível (código IA-3). Fale com o suporte.",
+  instavel: "O serviço de IA está instável agora (código IA-4). Tente de novo em alguns minutos.",
+};
+/** Classifica a falha sem expor a mensagem do provedor (pode trazer dado da conta). */
+function aiFailure(e: unknown): AiFailure {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/\b(429|413)\b|rate.?limit|sobrecarregado|quota|credit balance/i.test(m)) return "limite";
+  if (/\b(401|403)\b|api.?key|não está configurada/i.test(m)) return "chave";
+  if (/\b404\b|model_not_found|decommissioned/i.test(m)) return "modelo";
+  return "instavel";
 }
 
 async function readUsage(supabase: SupabaseClient, userId: string): Promise<number> {
