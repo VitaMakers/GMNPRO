@@ -177,11 +177,12 @@ export async function complete(
   apiKey?: string,
   maxTokens = 1024,
   temperature = 0.9,
+  model?: string, // só para Claude e ChatGPT; sem ele, vale o modelo padrão
 ): Promise<string> {
-  if (provider === "openai") return openaiReply(system, user, apiKey, maxTokens, temperature);
+  if (provider === "openai") return openaiReply(system, user, apiKey, maxTokens, temperature, model);
   if (provider === "gemini") return geminiReply(system, user, apiKey, maxTokens, temperature);
   if (provider === "groq") return groqReply(system, user, apiKey, maxTokens, temperature);
-  return claudeReply(system, user, apiKey, maxTokens);
+  return claudeReply(system, user, apiKey, maxTokens, model);
 }
 
 /** Gera ou melhora a descrição do perfil (campo "do estabelecimento" no Google). */
@@ -272,14 +273,14 @@ function extractJsonArray(text: string): Record<string, unknown>[] {
   return [];
 }
 
-async function claudeReply(system: string, user: string, apiKey?: string, maxTokens = 1024): Promise<string> {
+async function claudeReply(system: string, user: string, apiKey?: string, maxTokens = 1024, model = CLAUDE_MODEL): Promise<string> {
   const key = apiKey || process.env.ANTHROPIC_API_KEY;
   if (!key) {
     throw new Error("A chave do Claude (ANTHROPIC_API_KEY) não está configurada.");
   }
   const client = new Anthropic({ apiKey: key });
   const res = await client.messages.create({
-    model: CLAUDE_MODEL,
+    model,
     max_tokens: maxTokens,
     system,
     messages: [{ role: "user", content: user }],
@@ -392,7 +393,7 @@ async function groqReply(system: string, user: string, apiKey?: string, maxToken
   throw new Error(`Groq: ${lastErr}`);
 }
 
-async function openaiReply(system: string, user: string, apiKey?: string, maxTokens = 1024, temperature = 0.9): Promise<string> {
+async function openaiReply(system: string, user: string, apiKey?: string, maxTokens = 1024, temperature = 0.9, model = OPENAI_MODEL): Promise<string> {
   const key = apiKey || process.env.OPENAI_API_KEY;
   if (!key) {
     throw new Error("A chave do ChatGPT (OPENAI_API_KEY) não está configurada.");
@@ -401,7 +402,7 @@ async function openaiReply(system: string, user: string, apiKey?: string, maxTok
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: OPENAI_MODEL,
+      model,
       temperature,
       max_tokens: maxTokens,
       messages: [

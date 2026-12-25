@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   if (!slots.length) return NextResponse.json({ error: "sem_datas", detail: "Nenhuma data livre para criar postagens." }, { status: 400 });
 
   const v = (body.voice ?? {}) as Record<string, unknown>;
-  const voice: BrandVoice = { tom: str(v.tom, 200), publico: str(v.publico, 300), diferenciais: str(v.diferenciais, 1000), evitar: str(v.evitar, 300), emoji: v.emoji === true };
+  const voice: BrandVoice = { tom: str(v.tom, 200), publico: str(v.publico, 300), diferenciais: str(v.diferenciais, 1000), evitar: str(v.evitar, 300), emoji: v.emoji === true, exemplo: str(v.exemplo, 1200) };
 
   // O perfil precisa ser desta conta.
   const [{ data: loc }, { data: settings }, usage] = await Promise.all([
@@ -133,10 +133,10 @@ export async function POST(request: Request) {
   // e a do sistema. Se um falhar (chave vencida, cota), o próximo assume.
   let key: string | undefined;
   if (settings?.api_key) { try { key = decryptSecret(settings.api_key); } catch { key = undefined; } }
-  const sources: { provider: Provider; apiKey?: string; own?: boolean }[] = [];
+  const sources: { provider: Provider; apiKey?: string; model?: string; own?: boolean }[] = [];
   if (settings?.provider && key) sources.push({ provider: settings.provider as Provider, apiKey: key, own: true });
   if (PROVIDERS.includes(process.env.IA_POSTS_PROVIDER as Provider) && process.env.IA_POSTS_API_KEY) {
-    sources.push({ provider: process.env.IA_POSTS_PROVIDER as Provider, apiKey: process.env.IA_POSTS_API_KEY });
+    sources.push({ provider: process.env.IA_POSTS_PROVIDER as Provider, apiKey: process.env.IA_POSTS_API_KEY, model: process.env.IA_POSTS_MODEL || undefined });
   }
   sources.push({ provider: systemProvider() });
 
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
       let last: unknown;
       for (const src of [...sources]) {
         try {
-          return await complete(src.provider, system, prompt, src.apiKey, MAX_TOKENS, temperature);
+          return await complete(src.provider, system, prompt, src.apiKey, MAX_TOKENS, temperature, src.model);
         } catch (e) {
           last = e;
           const why = aiFailure(e);
