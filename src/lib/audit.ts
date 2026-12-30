@@ -135,6 +135,18 @@ export function isIncomplete(place: PlaceData): boolean {
   return !(place.deepScan && place.overviewKnown && place.reviewsKnown && place.mediaKnown && place.aboutKnown);
 }
 
+/** Por que a leitura ficou incompleta. Extensões antigas (antes da 5.0) não
+ *  abrem as abas da ficha, então nunca geram nota: a saída é atualizar. */
+export function incompleteReason(place: PlaceData): { outdated: boolean; missing: string[] } {
+  if (!isIncomplete(place)) return { outdated: false, missing: [] };
+  if (!place.deepScan) return { outdated: true, missing: [] };
+  const missing = [
+    !place.overviewKnown && "Visão geral", !place.reviewsKnown && "Avaliações",
+    !place.aboutKnown && "Sobre", !place.mediaKnown && "Fotos",
+  ].filter((x): x is string => !!x);
+  return { outdated: false, missing };
+}
+
 /**
  * De onde vem cada item, conferido na Central de Ajuda do Perfil da Empresa
  * (dez/2026). O Google NÃO publica pesos, limites nem fórmula de nota: os pontos
