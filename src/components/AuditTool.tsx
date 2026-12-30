@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { checkOrigin, checkSource, isIncomplete, type AuditReport, type CheckResult, type PlaceData } from "@/lib/audit";
+import { checkOrigin, checkSource, incompleteReason, isIncomplete, type AuditReport, type CheckResult, type PlaceData } from "@/lib/audit";
 import { extensionUrl } from "@/lib/extensionUrl";
 import Link from "next/link";
 import { PageHead, initialsOf } from "@/components/v2/ui";
@@ -555,7 +555,7 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
     const kw = defaultNiche(p);
     return (
       <>
-        {incomplete && <IncompleteNote />}
+        {incomplete && <IncompleteNote place={p} />}
         <div className="row t3grid" style={{ gridTemplateColumns: "1.1fr 1fr", alignItems: "start" }}>
           <div>
             <div className="g" style={{ marginBottom: 14, padding: 12 }}>
@@ -637,7 +637,7 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
 
   return (
     <div className="space-y-6">
-      {incomplete && <IncompleteNote />}
+      {incomplete && <IncompleteNote place={p} />}
       {/* Mapa + card detalhado do perfil (pré-análise) */}
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <div className="overflow-hidden rounded-3xl border border-border bg-white card-soft">
@@ -723,10 +723,19 @@ function Report({ report, onReset, scanId, v2, onCompetitors }: { report: AuditR
   );
 }
 
-function IncompleteNote() {
+function IncompleteNote({ place }: { place: PlaceData }) {
+  const { outdated, missing } = incompleteReason(place);
   return (
     <div role="status" style={{ background: "#fffbeb", border: "1px solid #fcd34d", color: "#78350f", borderRadius: 14, padding: "12px 16px", marginBottom: 14, fontSize: 13, lineHeight: 1.5 }}>
-      <b>Análise incompleta: sem nota.</b> A extensão não conseguiu ler todas as seções da ficha, e uma nota calculada assim sairia alta demais. Entre na sua conta Google, abra a empresa no Google Maps e analise de novo com a versão mais recente da extensão.
+      {outdated ? (
+        <>
+          <b>Sem nota: a extensão deste navegador está desatualizada.</b> Esta versão não lê todas as seções da ficha, e a nota sairia alta demais. Atualize a extensão, recarregue o Google Maps e analise de novo. <a href="/extensao" style={{ textDecoration: "underline", fontWeight: 600 }}>Ver como atualizar</a>
+        </>
+      ) : (
+        <>
+          <b>Análise incompleta: sem nota.</b> Não foi possível ler: <b>{missing.join(", ")}</b>. Sem isso a nota sairia alta demais. Confira se você entrou na sua conta Google, recarregue a ficha no Google Maps, analise de novo e não mexa na aba até terminar.
+        </>
+      )}
     </div>
   );
 }
